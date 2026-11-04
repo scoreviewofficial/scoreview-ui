@@ -2,6 +2,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TournamentService } from '../../../core/services/tournament.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { Tournament, TournamentStatus, TournamentFormat } from '../../../core/models/tournament.model';
 import { TournamentCardComponent } from '../../../shared/components/tournament-card/tournament-card.component';
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
@@ -36,6 +37,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         </div>
 
         <a
+          *ngIf="isSuperAdmin()"
           routerLink="/tournaments/create"
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-green-600/25 transition-all self-start sm:self-auto"
         >
@@ -109,7 +111,10 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 })
 export class TournamentListComponent implements OnInit {
   private readonly tournamentService = inject(TournamentService);
+  private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   searchQuery = '';
   selectedStatus = '';

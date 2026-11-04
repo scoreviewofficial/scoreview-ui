@@ -6,6 +6,8 @@ import { IconComponent } from '../icon/icon.component';
 import { StorageService } from '../../../core/services/storage.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ToastService } from '../toast/toast-notification.component';
+import { UserRole } from '../../../core/models/user.model';
 
 @Component({
   selector: 'app-header',
@@ -46,10 +48,10 @@ import { AuthService } from '../../../core/services/auth.service';
 
       <!-- Right side: Quick Action, Notifications, Profile -->
       <div class="flex items-center gap-2 sm:gap-3">
-        <!-- Live Scoring Pill -->
+        <!-- Live Match Pill -->
         <a
           *ngIf="liveMatch()"
-          [routerLink]="['/matches', liveMatch()!.id, 'live-scoring']"
+          [routerLink]="isSuperAdmin() ? ['/matches', liveMatch()!.id, 'live-scoring'] : ['/matches', liveMatch()!.id]"
           class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold hover:bg-green-100 transition-colors shadow-xs"
         >
           <span class="relative flex h-2 w-2">
@@ -59,8 +61,8 @@ import { AuthService } from '../../../core/services/auth.service';
           <span>Live: {{ liveMatch()!.teamAShortName }} vs {{ liveMatch()!.teamBShortName }}</span>
         </a>
 
-        <!-- Quick Create Dropdown Button -->
-        <div class="relative">
+        <!-- Quick Create Dropdown Button (Super Admin Only) -->
+        <div class="relative" *ngIf="isSuperAdmin()">
           <button
             (click)="showCreateMenu.set(!showCreateMenu())"
             class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-600 text-white font-semibold text-xs sm:text-sm hover:bg-green-700 transition-colors shadow-xs"
@@ -90,6 +92,20 @@ import { AuthService } from '../../../core/services/auth.service';
             </a>
           </div>
         </div>
+
+        <!-- Role Badge -->
+        <span
+          *ngIf="isSuperAdmin()"
+          class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-purple-100 text-purple-700 border border-purple-200"
+        >
+          <app-icon name="shield" [size]="12"></app-icon> Super Admin
+        </span>
+        <span
+          *ngIf="!isSuperAdmin()"
+          class="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200"
+        >
+          <app-icon name="eye" [size]="12"></app-icon> Viewer
+        </span>
 
         <!-- Notification Bell with count -->
         <a
@@ -123,12 +139,21 @@ import { AuthService } from '../../../core/services/auth.service';
           <div
             *ngIf="showUserMenu()"
             (click)="showUserMenu.set(false)"
-            class="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-50 animate-in fade-in zoom-in-95 duration-150"
+            class="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-50 animate-in fade-in zoom-in-95 duration-150"
           >
-            <div class="px-4 py-2 border-b border-slate-100">
-              <p class="text-sm font-semibold text-slate-900">{{ currentUser()?.fullName || 'User' }}</p>
-              <p class="text-xs text-slate-500 truncate">{{ currentUser()?.email }}</p>
+            <div class="px-4 py-2.5 border-b border-slate-100">
+              <div class="flex items-center justify-between">
+                <p class="text-sm font-semibold text-slate-900 truncate">{{ currentUser()?.fullName || 'User' }}</p>
+                <span
+                  [ngClass]="isSuperAdmin() ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-600'"
+                  class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider"
+                >
+                  {{ isSuperAdmin() ? 'Super Admin' : 'Fan / Viewer' }}
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 truncate mt-0.5">{{ currentUser()?.email }}</p>
             </div>
+
             <a routerLink="/profile" class="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-green-700">
               <app-icon name="user" [size]="16"></app-icon> My Profile
             </a>
@@ -153,6 +178,7 @@ export class AppHeaderComponent {
   private readonly notifService = inject(NotificationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   @Output() toggleMobileSidebar = new EventEmitter<void>();
 
@@ -161,6 +187,7 @@ export class AppHeaderComponent {
   readonly showUserMenu = signal(false);
 
   readonly currentUser = this.storage.currentUser;
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
   readonly unreadNotifs = this.notifService.unreadCount;
   readonly liveMatch = () =>
     this.storage.matches().find((m) => m.status === 'Live' || m.status === 'Innings Break');
@@ -176,4 +203,5 @@ export class AppHeaderComponent {
     this.authService.logout();
   }
 }
+
 

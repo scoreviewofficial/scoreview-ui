@@ -70,19 +70,25 @@ export class AuthService {
     );
   }
 
-  switchRole(targetRole: UserRole): void {
+  switchRole(targetRole: UserRole): boolean {
     const current = this.currentUser();
     if (targetRole === 'super_admin' || targetRole === 'admin') {
+      // Viewers are strictly NOT allowed to switch to super_admin
+      if (current?.role !== 'super_admin' && current?.role !== 'admin') {
+        return false;
+      }
       this.storage.saveUser({
         ...(current || SEED_USER),
         role: 'super_admin'
       });
-    } else {
-      this.storage.saveUser({
-        ...(current || SEED_VIEWER),
-        role: 'viewer'
-      });
+      return true;
     }
+
+    this.storage.saveUser({
+      ...(current || SEED_VIEWER),
+      role: 'viewer'
+    });
+    return true;
   }
 
   register(payload: RegisterPayload): Observable<User> {

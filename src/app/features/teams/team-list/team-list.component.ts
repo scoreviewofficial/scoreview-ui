@@ -2,6 +2,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TeamService } from '../../../core/services/team.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { Team, TeamCategory } from '../../../core/models/team.model';
 import { TeamCardComponent } from '../../../shared/components/team-card/team-card.component';
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
@@ -36,6 +37,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         </div>
 
         <a
+          *ngIf="isSuperAdmin()"
           routerLink="/teams/create"
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-green-600/25 transition-all self-start sm:self-auto"
         >
@@ -108,7 +110,10 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 })
 export class TeamListComponent implements OnInit {
   private readonly teamService = inject(TeamService);
+  private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   searchQuery = '';
   selectedCategory = '';

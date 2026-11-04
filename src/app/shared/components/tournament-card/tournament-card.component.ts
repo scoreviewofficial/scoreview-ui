@@ -1,8 +1,9 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { Tournament, TournamentStatus } from '../../../core/models/tournament.model';
 import { IconComponent } from '../icon/icon.component';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-tournament-card',
@@ -86,6 +87,7 @@ import { IconComponent } from '../icon/icon.component';
           <app-icon name="calendar" [size]="16"></app-icon>
         </a>
         <button
+          *ngIf="isSuperAdmin()"
           (click)="delete.emit(tournament.id)"
           class="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
           title="Delete Tournament"
@@ -97,8 +99,12 @@ import { IconComponent } from '../icon/icon.component';
   `
 })
 export class TournamentCardComponent {
+  private readonly authService = inject(AuthService);
+
   @Input({ required: true }) tournament!: Tournament;
   @Output() delete = new EventEmitter<string>();
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   getStatusBadgeClass(status: TournamentStatus): string {
     switch (status) {

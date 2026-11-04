@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { IconComponent } from '../icon/icon.component';
 import { StorageService } from '../../../core/services/storage.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -96,8 +97,8 @@ import { NotificationService } from '../../../core/services/notification.service
         </ng-container>
       </div>
 
-      <!-- Quick Action: Start Scoring -->
-      <div class="p-3 border-t border-slate-800/80" *ngIf="!collapsed">
+      <!-- Quick Action: Start Scoring (Super Admin Only) -->
+      <div class="p-3 border-t border-slate-800/80" *ngIf="!collapsed && isSuperAdmin()">
         <a
           routerLink="/matches/create"
           class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold text-sm shadow-lg shadow-green-700/30 hover:from-green-500 hover:to-emerald-500 transition-all active:scale-[0.98]"
@@ -117,7 +118,14 @@ import { NotificationService } from '../../../core/services/notification.service
           />
           <div class="flex flex-col overflow-hidden text-left" *ngIf="!collapsed">
             <span class="text-sm font-semibold text-white truncate">{{ currentUser()?.fullName || 'Guest User' }}</span>
-            <span class="text-xs text-slate-400 capitalize truncate">{{ currentUser()?.role || 'Scorer' }}</span>
+            <div class="flex items-center gap-1.5">
+              <span
+                [ngClass]="isSuperAdmin() ? 'text-purple-400 font-bold' : 'text-slate-400 font-medium'"
+                class="text-[11px] uppercase tracking-wider truncate"
+              >
+                {{ isSuperAdmin() ? 'Super Admin' : 'Fan / Viewer' }}
+              </span>
+            </div>
           </div>
         </a>
       </div>
@@ -127,6 +135,7 @@ import { NotificationService } from '../../../core/services/notification.service
 export class AppSidebarComponent {
   private readonly storage = inject(StorageService);
   private readonly notifService = inject(NotificationService);
+  private readonly authService = inject(AuthService);
 
   @Input() collapsed = false;
   @Input() mobileOpen = false;
@@ -134,6 +143,7 @@ export class AppSidebarComponent {
   @Output() closeMobile = new EventEmitter<void>();
 
   readonly currentUser = this.storage.currentUser;
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
   readonly liveMatchesCount = () =>
     this.storage.matches().filter((m) => m.status === 'Live' || m.status === 'Innings Break').length;
   readonly unreadNotifs = this.notifService.unreadCount;

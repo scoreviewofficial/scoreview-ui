@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { MatchService } from '../../../core/services/match.service';
 import { PlayerService } from '../../../core/services/player.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { Match } from '../../../core/models/match.model';
 import { Player } from '../../../core/models/player.model';
 import { ScorecardTableComponent } from '../../../shared/components/scorecard-table/scorecard-table.component';
@@ -87,7 +88,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           </div>
 
           <a
-            *ngIf="match()!.status === 'Live' || match()!.status === 'Innings Break'"
+            *ngIf="isSuperAdmin() && (match()!.status === 'Live' || match()!.status === 'Innings Break')"
             [routerLink]="['/matches', match()!.id, 'live-scoring']"
             class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs shadow-md shadow-green-600/30 transition-all flex items-center justify-center gap-2 shrink-0"
           >
@@ -201,7 +202,10 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 export class MatchDetailComponent implements OnInit {
   private readonly matchService = inject(MatchService);
   private readonly playerService = inject(PlayerService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   readonly match = signal<Match | null>(null);
   readonly activeTab = signal<'summary' | 'scorecard' | 'commentary' | 'playing-xi' | 'statistics'>('summary');

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { PlayerService } from '../../../core/services/player.service';
 import { MatchService } from '../../../core/services/match.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { Player } from '../../../core/models/player.model';
 import { Match } from '../../../core/models/match.model';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
@@ -16,7 +17,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
       <!-- Player Hero Card -->
       <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
         <div class="h-28 sm:h-36 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 relative">
-          <div class="absolute top-4 right-4 flex items-center gap-2">
+          <div class="absolute top-4 right-4 flex items-center gap-2" *ngIf="isSuperAdmin()">
             <a
               [routerLink]="['/players', player()!.id, 'edit']"
               class="px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-slate-800 font-bold text-xs backdrop-blur-xs flex items-center gap-1.5 shadow-sm transition-all"
@@ -277,7 +278,10 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 export class PlayerDetailComponent implements OnInit {
   private readonly playerService = inject(PlayerService);
   private readonly matchService = inject(MatchService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   readonly player = signal<Player | null>(null);
   readonly activeTab = signal<'profile' | 'batting' | 'bowling' | 'fielding' | 'history'>('profile');

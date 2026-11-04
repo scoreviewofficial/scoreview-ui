@@ -1,8 +1,9 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { Match } from '../../../core/models/match.model';
 import { IconComponent } from '../icon/icon.component';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-match-card',
@@ -110,29 +111,38 @@ import { IconComponent } from '../icon/icon.component';
 
       <!-- Action Buttons Footer -->
       <div class="p-4 pt-0 flex items-center gap-2">
-        <!-- Live Scoring button -->
+        <!-- Super Admin: Live Scoring button -->
         <a
-          *ngIf="match.status === 'Live' || match.status === 'Innings Break'"
+          *ngIf="isSuperAdmin() && (match.status === 'Live' || match.status === 'Innings Break')"
           [routerLink]="['/matches', match.id, 'live-scoring']"
           class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-green-600/25 transition-all min-h-[40px]"
         >
           <app-icon name="cricketBat" [size]="16"></app-icon> Live Scoring
         </a>
 
-        <!-- Upcoming Start Match button -->
+        <!-- Super Admin: Upcoming Start Match button -->
         <a
-          *ngIf="match.status === 'Upcoming'"
+          *ngIf="isSuperAdmin() && match.status === 'Upcoming'"
           [routerLink]="['/matches', match.id, 'live-scoring']"
           class="flex-1 py-2.5 px-3 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors min-h-[40px]"
         >
           <app-icon name="play" [size]="14"></app-icon> Start Match
         </a>
 
+        <!-- Viewer: Live Center button for Live matches -->
+        <a
+          *ngIf="!isSuperAdmin() && (match.status === 'Live' || match.status === 'Innings Break')"
+          [routerLink]="['/matches', match.id]"
+          class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-red-600/25 transition-all min-h-[40px]"
+        >
+          <app-icon name="activity" [size]="15"></app-icon> Live Center
+        </a>
+
         <!-- View Scorecard / Details button -->
         <a
           [routerLink]="['/matches', match.id, 'scorecard']"
           class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors min-h-[40px]"
-          [ngClass]="{ 'flex-1': match.status === 'Completed' }"
+          [ngClass]="{ 'flex-1': match.status === 'Completed' || (!isSuperAdmin() && match.status === 'Upcoming') }"
         >
           <app-icon name="eye" [size]="14"></app-icon>
           <span>Scorecard</span>
@@ -142,8 +152,12 @@ import { IconComponent } from '../icon/icon.component';
   `
 })
 export class MatchCardComponent {
+  private readonly authService = inject(AuthService);
+
   @Input({ required: true }) match!: Match;
   @Output() delete = new EventEmitter<string>();
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   getStatusBadgeClass(): string {
     switch (this.match.status) {

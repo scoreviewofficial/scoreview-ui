@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { PlayerService } from '../../../core/services/player.service';
 import { TeamService } from '../../../core/services/team.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { Player, PlayerRole, BattingStyle, BowlingStyle } from '../../../core/models/player.model';
 import { PlayerCardComponent } from '../../../shared/components/player-card/player-card.component';
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
@@ -37,6 +38,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         </div>
 
         <a
+          *ngIf="isSuperAdmin()"
           routerLink="/players/create"
           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-green-600/25 transition-all self-start sm:self-auto"
         >
@@ -126,7 +128,10 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 export class PlayerListComponent implements OnInit {
   private readonly playerService = inject(PlayerService);
   private readonly teamService = inject(TeamService);
+  private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   searchQuery = '';
   selectedRole = '';

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { StorageService } from '../../core/services/storage.service';
 import { StatisticsService } from '../../core/services/statistics.service';
+import { AuthService } from '../../core/services/auth.service';
 import { OverviewDashboardStats, PlayerStatLeader } from '../../core/models/statistics.model';
 import { Match } from '../../core/models/match.model';
 import { Tournament } from '../../core/models/tournament.model';
@@ -31,8 +32,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
           </p>
         </div>
 
-        <!-- Quick Actions Grid -->
-        <div class="flex flex-wrap items-center gap-2 relative z-10">
+        <!-- Quick Actions Grid (Super Admin) -->
+        <div class="flex flex-wrap items-center gap-2 relative z-10" *ngIf="isSuperAdmin()">
           <a
             routerLink="/matches/create"
             class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-green-600/30 transition-all active:scale-95"
@@ -50,6 +51,28 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
             class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm flex items-center gap-2 backdrop-blur-xs transition-colors"
           >
             <app-icon name="trophy" [size]="16"></app-icon> New Series
+          </a>
+        </div>
+
+        <!-- Quick Actions Grid (Viewer / Fan) -->
+        <div class="flex flex-wrap items-center gap-2 relative z-10" *ngIf="!isSuperAdmin()">
+          <a
+            routerLink="/matches"
+            class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg shadow-green-600/30 transition-all active:scale-95"
+          >
+            <app-icon name="activity" [size]="16"></app-icon> Live Match Center
+          </a>
+          <a
+            routerLink="/tournaments"
+            class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm flex items-center gap-2 backdrop-blur-xs transition-colors"
+          >
+            <app-icon name="trophy" [size]="16"></app-icon> Points Table
+          </a>
+          <a
+            routerLink="/statistics"
+            class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm flex items-center gap-2 backdrop-blur-xs transition-colors"
+          >
+            <app-icon name="barChart" [size]="16"></app-icon> Leaderboards
           </a>
         </div>
       </div>
@@ -248,8 +271,10 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 export class DashboardComponent implements OnInit {
   private readonly storage = inject(StorageService);
   private readonly statsService = inject(StatisticsService);
+  private readonly authService = inject(AuthService);
 
   readonly currentUser = this.storage.currentUser;
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
   readonly stats = signal<OverviewDashboardStats | null>(null);
   readonly topBatters = signal<PlayerStatLeader[]>([]);
   readonly topBowlers = signal<PlayerStatLeader[]>([]);

@@ -4,6 +4,7 @@ import { RouterModule, ActivatedRoute } from '@angular/router';
 import { TournamentService } from '../../../core/services/tournament.service';
 import { TeamService } from '../../../core/services/team.service';
 import { MatchService } from '../../../core/services/match.service';
+import { AuthService } from '../../../core/services/auth.service';
 import {
   Tournament,
   PointsTableEntry,
@@ -33,7 +34,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           />
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/40 to-transparent"></div>
 
-          <div class="absolute top-4 right-4 flex items-center gap-2">
+          <div class="absolute top-4 right-4 flex items-center gap-2" *ngIf="isSuperAdmin()">
             <a
               [routerLink]="['/tournaments', tournament()!.id, 'edit']"
               class="px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-slate-800 font-bold text-xs backdrop-blur-xs flex items-center gap-1.5 shadow-sm transition-all"
@@ -55,7 +56,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
               </p>
             </div>
 
-            <div class="flex items-center gap-2 self-start sm:self-auto">
+            <div class="flex items-center gap-2 self-start sm:self-auto" *ngIf="isSuperAdmin()">
               <button
                 (click)="generateFixtures()"
                 class="px-4 py-2 rounded-xl bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs shadow-lg shadow-green-600/30 transition-all flex items-center gap-1.5"
@@ -164,6 +165,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         <div class="flex items-center justify-between">
           <h3 class="font-extrabold text-lg text-slate-900">Participating Teams ({{ participatingTeams.length }})</h3>
           <button
+            *ngIf="isSuperAdmin()"
             (click)="showAddTeamModal.set(true)"
             class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors"
           >
@@ -381,8 +383,11 @@ export class TournamentDetailComponent implements OnInit {
   private readonly tournamentService = inject(TournamentService);
   private readonly teamService = inject(TeamService);
   private readonly matchService = inject(MatchService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   readonly tournament = signal<Tournament | null>(null);
   readonly leaderboards = signal<TournamentLeaderboards | null>(null);

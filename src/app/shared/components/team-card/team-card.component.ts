@@ -1,8 +1,9 @@
-import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { Team } from '../../../core/models/team.model';
 import { IconComponent } from '../icon/icon.component';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-team-card',
@@ -80,6 +81,7 @@ import { IconComponent } from '../icon/icon.component';
           <app-icon name="eye" [size]="14"></app-icon> View
         </a>
         <a
+          *ngIf="isSuperAdmin()"
           [routerLink]="['/teams', team.id, 'edit']"
           class="p-2 rounded-xl text-slate-500 hover:text-green-600 hover:bg-slate-100 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
           title="Edit Team"
@@ -87,6 +89,7 @@ import { IconComponent } from '../icon/icon.component';
           <app-icon name="edit" [size]="16"></app-icon>
         </a>
         <button
+          *ngIf="isSuperAdmin()"
           (click)="delete.emit(team.id)"
           class="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center"
           title="Delete Team"
@@ -98,7 +101,11 @@ import { IconComponent } from '../icon/icon.component';
   `
 })
 export class TeamCardComponent {
+  private readonly authService = inject(AuthService);
+
   @Input({ required: true }) team!: Team;
   @Output() delete = new EventEmitter<string>();
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 }
 

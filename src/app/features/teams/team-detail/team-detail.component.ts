@@ -6,6 +6,7 @@ import { TeamService } from '../../../core/services/team.service';
 import { PlayerService } from '../../../core/services/player.service';
 import { MatchService } from '../../../core/services/match.service';
 import { TournamentService } from '../../../core/services/tournament.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { Team } from '../../../core/models/team.model';
 import { Player } from '../../../core/models/player.model';
 import { Match } from '../../../core/models/match.model';
@@ -26,7 +27,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
       <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
         <div class="h-32 sm:h-40 relative" [style.backgroundColor]="team()!.teamColor || '#16a34a'">
           <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent"></div>
-          <div class="absolute top-4 right-4 flex items-center gap-2">
+          <div class="absolute top-4 right-4 flex items-center gap-2" *ngIf="isSuperAdmin()">
             <a
               [routerLink]="['/teams', team()!.id, 'edit']"
               class="px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-white text-slate-800 font-bold text-xs backdrop-blur-xs flex items-center gap-1.5 shadow-sm transition-all"
@@ -150,7 +151,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
             <h3 class="font-extrabold text-lg text-slate-900">Team Squad ({{ squadPlayers.length }} Players)</h3>
             <p class="text-xs text-slate-500">Manage player roster, roles, and jersey assignments</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2" *ngIf="isSuperAdmin()">
             <button
               (click)="showAddExistingModal.set(true)"
               class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center gap-1.5 transition-colors"
@@ -268,8 +269,11 @@ export class TeamDetailComponent implements OnInit {
   private readonly playerService = inject(PlayerService);
   private readonly matchService = inject(MatchService);
   private readonly tournamentService = inject(TournamentService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   readonly team = signal<Team | null>(null);
   readonly activeTab = signal<'overview' | 'players' | 'matches' | 'statistics' | 'tournaments'>('overview');

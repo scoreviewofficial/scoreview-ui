@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { IconComponent } from '../icon/icon.component';
 import { StorageService } from '../../../core/services/storage.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-mobile-bottom-nav',
@@ -35,15 +36,21 @@ import { StorageService } from '../../../core/services/storage.service';
           <span class="mt-0.5">Matches</span>
         </a>
 
-        <!-- Elevated Scoring Center Button -->
+        <!-- Elevated Center Button (Live Scoring for Admin, Live Center for Viewer) -->
         <div class="flex-1 flex justify-center -mt-5">
           <a
-            [routerLink]="activeLiveMatchId() ? ['/matches', activeLiveMatchId(), 'live-scoring'] : '/matches/create'"
+            [routerLink]="
+              isSuperAdmin()
+                ? (activeLiveMatchId() ? ['/matches', activeLiveMatchId(), 'live-scoring'] : '/matches/create')
+                : (activeLiveMatchId() ? ['/matches', activeLiveMatchId()] : '/matches')
+            "
             class="w-13 h-13 rounded-full bg-gradient-to-tr from-green-600 to-emerald-500 text-white flex flex-col items-center justify-center shadow-lg shadow-green-600/40 ring-4 ring-white active:scale-95 transition-all"
-            title="Live Scoring"
+            [title]="isSuperAdmin() ? 'Live Scoring' : 'Live Center'"
           >
-            <app-icon name="cricketBat" [size]="22"></app-icon>
-            <span class="text-[9px] font-black uppercase tracking-tight">SCORE</span>
+            <app-icon [name]="isSuperAdmin() ? 'cricketBat' : 'play'" [size]="22"></app-icon>
+            <span class="text-[9px] font-black uppercase tracking-tight">
+              {{ isSuperAdmin() ? 'SCORE' : 'LIVE' }}
+            </span>
           </a>
         </div>
 
@@ -72,6 +79,9 @@ import { StorageService } from '../../../core/services/storage.service';
 })
 export class MobileBottomNavigationComponent {
   private readonly storage = inject(StorageService);
+  private readonly authService = inject(AuthService);
+
+  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   readonly hasLiveMatch = () =>
     this.storage.matches().some((m) => m.status === 'Live' || m.status === 'Innings Break');
