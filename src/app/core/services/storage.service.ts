@@ -6,34 +6,32 @@ import { Tournament } from '../models/tournament.model';
 import { Match } from '../models/match.model';
 import { AppNotification } from '../models/notification.model';
 import { User } from '../models/user.model';
-import {
-  SEED_USER,
-  SEED_TEAMS,
-  SEED_PLAYERS,
-  SEED_TOURNAMENTS,
-  SEED_MATCHES,
-  SEED_NOTIFICATIONS
-} from '../mock/seed-data';
 
 const STORAGE_KEYS = {
   USER: 'cricket_user',
+  PERMISSIONS: 'cricket_permissions',
+  ROLES: 'cricket_roles',
   TOKEN: 'cricket_jwt_token',
+  REFRESH_TOKEN: 'cricket_refresh_token',
+  REFRESH_TOKEN_EXPIRY: 'cricket_refresh_token_expiry',
   TEAMS: 'cricket_teams',
   PLAYERS: 'cricket_players',
   TOURNAMENTS: 'cricket_tournaments',
   MATCHES: 'cricket_matches',
-  NOTIFICATIONS: 'cricket_notifications'
+  NOTIFICATIONS: 'cricket_notifications',
 };
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class StorageService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
 
-  // Reactive state signals
+  // Reactive state signals (populated from live backend API)
   readonly currentUser = signal<User | null>(null);
+  readonly permissions = signal<string[]>([]);
+  readonly userRoles = signal<string[]>([]);
   readonly teams = signal<Team[]>([]);
   readonly players = signal<Player[]>([]);
   readonly tournaments = signal<Tournament[]>([]);
@@ -45,81 +43,41 @@ export class StorageService {
   }
 
   private initStorage(): void {
-    if (!this.isBrowser) {
-      // In SSR environment, fallback to memory seed data
-      this.currentUser.set(SEED_USER);
-      this.teams.set(SEED_TEAMS);
-      this.players.set(SEED_PLAYERS);
-      this.tournaments.set(SEED_TOURNAMENTS);
-      this.matches.set(SEED_MATCHES);
-      this.notifications.set(SEED_NOTIFICATIONS);
-      return;
-    }
+    if (!this.isBrowser) return;
 
     try {
-      // User & Token
       const storedUser = localStorage.getItem(STORAGE_KEYS.USER);
-      if (storedUser) {
+      const storedToken = localStorage.getItem(STORAGE_KEYS.TOKEN);
+
+      // Only restore user session if a real token exists (never fake mock token)
+      if (storedUser && storedToken && storedToken !== 'mock_jwt_token_scoreview_2026') {
         this.currentUser.set(JSON.parse(storedUser));
       } else {
-        this.setItem(STORAGE_KEYS.USER, SEED_USER);
-        this.setItem(STORAGE_KEYS.TOKEN, 'mock_jwt_token_scoreview_2026');
-        this.currentUser.set(SEED_USER);
+        // Clear stale mock session if present
+        if (storedToken === 'mock_jwt_token_scoreview_2026') {
+          localStorage.removeItem(STORAGE_KEYS.TOKEN);
+          localStorage.removeItem(STORAGE_KEYS.USER);
+          localStorage.removeItem(STORAGE_KEYS.PERMISSIONS);
+          localStorage.removeItem(STORAGE_KEYS.ROLES);
+        }
       }
 
-      // Teams
-      const storedTeams = localStorage.getItem(STORAGE_KEYS.TEAMS);
-      if (storedTeams) {
-        this.teams.set(JSON.parse(storedTeams));
-      } else {
-        this.setItem(STORAGE_KEYS.TEAMS, SEED_TEAMS);
-        this.teams.set(SEED_TEAMS);
+      const storedPermissions = localStorage.getItem(STORAGE_KEYS.PERMISSIONS);
+      if (storedPermissions) {
+        this.permissions.set(JSON.parse(storedPermissions));
       }
 
-      // Players
-      const storedPlayers = localStorage.getItem(STORAGE_KEYS.PLAYERS);
-      if (storedPlayers) {
-        this.players.set(JSON.parse(storedPlayers));
-      } else {
-        this.setItem(STORAGE_KEYS.PLAYERS, SEED_PLAYERS);
-        this.players.set(SEED_PLAYERS);
+      const storedRoles = localStorage.getItem(STORAGE_KEYS.ROLES);
+      if (storedRoles) {
+        this.userRoles.set(JSON.parse(storedRoles));
       }
 
-      // Tournaments
-      const storedTournaments = localStorage.getItem(STORAGE_KEYS.TOURNAMENTS);
-      if (storedTournaments) {
-        this.tournaments.set(JSON.parse(storedTournaments));
-      } else {
-        this.setItem(STORAGE_KEYS.TOURNAMENTS, SEED_TOURNAMENTS);
-        this.tournaments.set(SEED_TOURNAMENTS);
-      }
-
-      // Matches
-      const storedMatches = localStorage.getItem(STORAGE_KEYS.MATCHES);
-      if (storedMatches) {
-        this.matches.set(JSON.parse(storedMatches));
-      } else {
-        this.setItem(STORAGE_KEYS.MATCHES, SEED_MATCHES);
-        this.matches.set(SEED_MATCHES);
-      }
-
-      // Notifications
       const storedNotifs = localStorage.getItem(STORAGE_KEYS.NOTIFICATIONS);
       if (storedNotifs) {
         this.notifications.set(JSON.parse(storedNotifs));
-      } else {
-        this.setItem(STORAGE_KEYS.NOTIFICATIONS, SEED_NOTIFICATIONS);
-        this.notifications.set(SEED_NOTIFICATIONS);
       }
     } catch (e) {
       console.error('Storage initialization error:', e);
-      // Fallback
-      this.currentUser.set(SEED_USER);
-      this.teams.set(SEED_TEAMS);
-      this.players.set(SEED_PLAYERS);
-      this.tournaments.set(SEED_TOURNAMENTS);
-      this.matches.set(SEED_MATCHES);
-      this.notifications.set(SEED_NOTIFICATIONS);
     }
   }
 
@@ -141,28 +99,40 @@ export class StorageService {
       this.setItem(STORAGE_KEYS.USER, user);
     } else if (this.isBrowser) {
       localStorage.removeItem(STORAGE_KEYS.USER);
+      localStorage.removeItem(STORAGE_KEYS.PERMISSIONS);
+      localStorage.removeItem(STORAGE_KEYS.ROLES);
       localStorage.removeItem(STORAGE_KEYS.TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN_EXPIRY);
+      this.permissions.set([]);
+      this.userRoles.set([]);
     }
+  }
+
+  savePermissions(permissions: string[]): void {
+    this.permissions.set(permissions);
+    this.setItem(STORAGE_KEYS.PERMISSIONS, permissions);
+  }
+
+  saveUserRoles(roles: string[]): void {
+    this.userRoles.set(roles);
+    this.setItem(STORAGE_KEYS.ROLES, roles);
   }
 
   saveTeams(teams: Team[]): void {
     this.teams.set(teams);
-    this.setItem(STORAGE_KEYS.TEAMS, teams);
   }
 
   savePlayers(players: Player[]): void {
     this.players.set(players);
-    this.setItem(STORAGE_KEYS.PLAYERS, players);
   }
 
   saveTournaments(tournaments: Tournament[]): void {
     this.tournaments.set(tournaments);
-    this.setItem(STORAGE_KEYS.TOURNAMENTS, tournaments);
   }
 
   saveMatches(matches: Match[]): void {
     this.matches.set(matches);
-    this.setItem(STORAGE_KEYS.MATCHES, matches);
   }
 
   saveNotifications(notifications: AppNotification[]): void {
@@ -170,16 +140,20 @@ export class StorageService {
     this.setItem(STORAGE_KEYS.NOTIFICATIONS, notifications);
   }
 
-  resetAllToSeed(): void {
+  clearCachedData(): void {
+    this.teams.set([]);
+    this.players.set([]);
+    this.tournaments.set([]);
+    this.matches.set([]);
     if (this.isBrowser) {
-      localStorage.clear();
+      localStorage.removeItem(STORAGE_KEYS.TEAMS);
+      localStorage.removeItem(STORAGE_KEYS.PLAYERS);
+      localStorage.removeItem(STORAGE_KEYS.TOURNAMENTS);
+      localStorage.removeItem(STORAGE_KEYS.MATCHES);
     }
-    this.saveUser(SEED_USER);
-    this.saveTeams(SEED_TEAMS);
-    this.savePlayers(SEED_PLAYERS);
-    this.saveTournaments(SEED_TOURNAMENTS);
-    this.saveMatches(SEED_MATCHES);
-    this.saveNotifications(SEED_NOTIFICATIONS);
+  }
+
+  resetAllToSeed(): void {
+    this.clearCachedData();
   }
 }
-

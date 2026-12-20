@@ -12,7 +12,6 @@ import { AuthService } from '../../../core/services/auth.service';
   template: `
     <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg px-2 py-1 safe-area-pb">
       <div class="flex items-center justify-around h-14">
-        <!-- Home -->
         <a
           routerLink="/dashboard"
           routerLinkActive="text-green-600 font-bold"
@@ -23,7 +22,6 @@ import { AuthService } from '../../../core/services/auth.service';
           <span class="mt-0.5">Home</span>
         </a>
 
-        <!-- Matches -->
         <a
           routerLink="/matches"
           routerLinkActive="text-green-600 font-bold"
@@ -36,25 +34,18 @@ import { AuthService } from '../../../core/services/auth.service';
           <span class="mt-0.5">Matches</span>
         </a>
 
-        <!-- Elevated Center Button (Live Scoring for Admin, Live Center for Viewer) -->
+        <!-- Elevated Center Button (Role-based: Score for Admin/Scorer, Teams for Captain, Live for Viewer) -->
         <div class="flex-1 flex justify-center -mt-5">
           <a
-            [routerLink]="
-              isSuperAdmin()
-                ? (activeLiveMatchId() ? ['/matches', activeLiveMatchId(), 'live-scoring'] : '/matches/create')
-                : (activeLiveMatchId() ? ['/matches', activeLiveMatchId()] : '/matches')
-            "
+            [routerLink]="centerLink()"
             class="w-13 h-13 rounded-full bg-gradient-to-tr from-green-600 to-emerald-500 text-white flex flex-col items-center justify-center shadow-lg shadow-green-600/40 ring-4 ring-white active:scale-95 transition-all"
-            [title]="isSuperAdmin() ? 'Live Scoring' : 'Live Center'"
+            [title]="centerLabel()"
           >
-            <app-icon [name]="isSuperAdmin() ? 'cricketBat' : 'play'" [size]="22"></app-icon>
-            <span class="text-[9px] font-black uppercase tracking-tight">
-              {{ isSuperAdmin() ? 'SCORE' : 'LIVE' }}
-            </span>
+            <app-icon [name]="centerIcon()" [size]="22"></app-icon>
+            <span class="text-[9px] font-black uppercase tracking-tight">{{ centerLabel() }}</span>
           </a>
         </div>
 
-        <!-- Teams -->
         <a
           routerLink="/teams"
           routerLinkActive="text-green-600 font-bold"
@@ -64,7 +55,6 @@ import { AuthService } from '../../../core/services/auth.service';
           <span class="mt-0.5">Teams</span>
         </a>
 
-        <!-- Tournaments -->
         <a
           routerLink="/tournaments"
           routerLinkActive="text-green-600 font-bold"
@@ -75,13 +65,11 @@ import { AuthService } from '../../../core/services/auth.service';
         </a>
       </div>
     </nav>
-  `
+  `,
 })
 export class MobileBottomNavigationComponent {
   private readonly storage = inject(StorageService);
   private readonly authService = inject(AuthService);
-
-  readonly isSuperAdmin = this.authService.isSuperAdmin;
 
   readonly hasLiveMatch = () =>
     this.storage.matches().some((m) => m.status === 'Live' || m.status === 'Innings Break');
@@ -90,5 +78,28 @@ export class MobileBottomNavigationComponent {
     const live = this.storage.matches().find((m) => m.status === 'Live' || m.status === 'Innings Break');
     return live ? live.id : null;
   };
-}
 
+  readonly centerLabel = () => {
+    if (this.authService.canScoreMatches()) return 'SCORE';
+    if (this.authService.isCaptain()) return 'SQUAD';
+    return 'LIVE';
+  };
+
+  readonly centerIcon = () => {
+    if (this.authService.canScoreMatches()) return 'cricketBat';
+    if (this.authService.isCaptain()) return 'users';
+    return 'play';
+  };
+
+  readonly centerLink = () => {
+    if (this.authService.canScoreMatches()) {
+      return this.activeLiveMatchId()
+        ? ['/matches', this.activeLiveMatchId(), 'live-scoring']
+        : '/matches/create';
+    }
+    if (this.authService.isCaptain()) {
+      return '/teams';
+    }
+    return this.activeLiveMatchId() ? ['/matches', this.activeLiveMatchId()] : '/matches';
+  };
+}

@@ -172,9 +172,17 @@ export class SettingsComponent {
   }
 
   onChangePassword(): void {
-    this.oldPass = '';
-    this.newPass = '';
-    this.toast.show('Password changed successfully!', 'success');
+    if (!this.oldPass || !this.newPass) return;
+    this.auth.changePassword(this.oldPass, this.newPass, this.newPass).subscribe({
+      next: () => {
+        this.oldPass = '';
+        this.newPass = '';
+        this.toast.show('Password changed successfully!', 'success');
+      },
+      error: (err) => {
+        this.toast.show(err?.error?.messages?.[0] || 'Failed to change password.', 'error');
+      },
+    });
   }
 
   onLogout(): void {

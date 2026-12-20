@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { StorageService } from './storage.service';
+import { API_ENDPOINTS } from '../constants/api-endpoints';
 import { Match, MatchResult } from '../models/match.model';
 import {
   BallEvent,
@@ -13,7 +15,7 @@ import {
 import { Player } from '../models/player.model';
 import { PointsTableEntry, Tournament } from '../models/tournament.model';
 import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { catchError, delay, map } from 'rxjs/operators';
 
 export interface RecordBallPayload {
   matchId: string;
@@ -36,6 +38,7 @@ export interface RecordBallPayload {
   providedIn: 'root'
 })
 export class ScoringService {
+  private readonly http = inject(HttpClient);
   private readonly storage = inject(StorageService);
 
   // Helper conversions
@@ -465,10 +468,33 @@ export class ScoringService {
       }
     }
 
-    // Save and return
+    // Save locally immediately for responsive scoring UI and sync to backend API
     allMatches[matchIndex] = match;
     this.storage.saveMatches(allMatches);
-    return of(match).pipe(delay(100));
+
+    const lastEvent = currentInnings.ballEvents[0];
+    const apiPayload = {
+      matchId: payload.matchId,
+      inningsNumber: match.currentInningsNumber,
+      overNumber: lastEvent?.overNumber ?? Math.floor(currentInnings.legalBalls / 6),
+      ballNumber: lastEvent?.ballInOver ?? ((currentInnings.legalBalls % 6) || 1),
+      batsmanId: lastEvent?.strikerId || match.currentStrikerId || null,
+      nonStrikerId: lastEvent?.nonStrikerId || match.currentNonStrikerId || null,
+      bowlerId: lastEvent?.bowlerId || match.currentBowlerId || null,
+      runsScored: payload.runsBat || 0,
+      extraRuns: payload.runsExtra || 0,
+      extraType: payload.extraType && payload.extraType !== 'none' ? payload.extraType : null,
+      isWicket: !!payload.isWicket,
+      wicketType: payload.wicket?.type || null,
+      dismissedPlayerId: payload.wicket?.playerOutId || null,
+      commentaryText: payload.customCommentary || lastEvent?.commentary || null,
+      autoGenerateCommentary: !payload.customCommentary
+    };
+
+    return this.http.post(API_ENDPOINTS.LIVE_SCORE.RECORD_BALL, apiPayload).pipe(
+      map(() => match),
+      catchError(() => of(match))
+    );
   }
 
   undoLastBall(matchId: string): Observable<Match> {

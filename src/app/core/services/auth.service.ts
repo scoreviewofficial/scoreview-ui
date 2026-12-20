@@ -1,134 +1,412 @@
 import { Injectable, inject, computed } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { forkJoin, Observable, of, throwError } from 'rxjs';
+import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { StorageService } from './storage.service';
-import { User, UserRole, LoginCredentials, RegisterPayload } from '../models/user.model';
-import { SEED_USER, SEED_VIEWER } from '../mock/seed-data';
-import { Observable, of, throwError } from 'rxjs';
-import { delay, tap } from 'rxjs/operators';
+import { TokenService } from './token.service';
+import {
+  AuditLogDto,
+  LoginCredentials,
+  PersonalProfileDto,
+  RegisterPayload,
+  User,
+  UserRole,
+  UserRoleDto,
+} from '../models/user.model';
+import { API_ENDPOINTS, DEFAULT_TENANT } from '../constants/api-endpoints';
+import { PERMISSIONS } from '../constants/permissions';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class AuthService {
+  private readonly http = inject(HttpClient);
   private readonly storage = inject(StorageService);
   private readonly router = inject(Router);
+  private readonly tokenService = inject(TokenService);
 
   readonly currentUser = this.storage.currentUser;
-  readonly isAuthenticated = computed(() => !!this.currentUser());
-  readonly isSuperAdmin = computed(() => {
-    const role = this.currentUser()?.role;
-    return role === 'super_admin' || role === 'admin';
+  readonly permissions = this.storage.permissions;
+  readonly userRoles = this.storage.userRoles;
+
+  readonly isAuthenticated = computed(() => {
+    const token = this.tokenService.getAccessToken();
+    const user = this.currentUser();
+    if (!token || !user) return false;
+    // Allow refresh if access token is expired as long as refresh token exists
+    return !this.tokenService.isTokenExpired(token) || !!this.tokenService.getRefreshToken();
   });
-  readonly isViewer = computed(() => !this.isSuperAdmin());
-  readonly currentRole = computed<UserRole>(() => this.currentUser()?.role || 'viewer');
 
-  login(credentials: LoginCredentials): Observable<User> {
-    const identifier = credentials.identifier.toLowerCase().trim();
-    const isAdmin =
-      identifier.includes('admin') ||
-      identifier === 'superadmin' ||
-      credentials.password.toLowerCase().includes('admin');
-
-    const user: User = isAdmin
-      ? { ...SEED_USER }
-      : {
-          id: 'usr_' + Date.now(),
-          fullName: credentials.identifier.includes('@')
-            ? credentials.identifier.split('@')[0]
-            : 'Cricket Fan',
-          email: credentials.identifier.includes('@') ? credentials.identifier : 'fan@scoreview.io',
-          mobile: !credentials.identifier.includes('@') ? credentials.identifier : '+91 98765 00000',
-          city: 'Mumbai',
-          role: 'viewer',
-          avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=250',
-          createdAt: new Date().toISOString()
-        };
-
-    return of(user).pipe(
-      delay(300),
-      tap((u) => {
-        this.storage.saveUser(u);
-      })
-    );
-  }
-
-  loginAsSuperAdmin(): Observable<User> {
-    return of(SEED_USER).pipe(
-      delay(200),
-      tap((u) => {
-        this.storage.saveUser(u);
-      })
-    );
-  }
-
-  loginAsViewer(): Observable<User> {
-    return of(SEED_VIEWER).pipe(
-      delay(200),
-      tap((u) => {
-        this.storage.saveUser(u);
-      })
-    );
-  }
-
-  switchRole(targetRole: UserRole): boolean {
-    const current = this.currentUser();
-    if (targetRole === 'super_admin' || targetRole === 'admin') {
-      // Viewers are strictly NOT allowed to switch to super_admin
-      if (current?.role !== 'super_admin' && current?.role !== 'admin') {
-        return false;
-      }
-      this.storage.saveUser({
-        ...(current || SEED_USER),
-        role: 'super_admin'
-      });
+  /**
+   * Role detection driven by backend roles & real permissions fetched from /api/personal/permissions
+   */
+  readonly isSuperAdmin = computed(() => {
+    const perms = this.permissions();
+    const roleNames = this.userRoles().map((r) => r.toLowerCase());
+    if (roleNames.some((r) => r === 'admin' || r === 'superadmin' || r === 'super_admin')) {
       return true;
     }
+    return (
+      perms.includes(PERMISSIONS.ROLES.VIEW) ||
+      perms.includes(PERMISSIONS.USERS.VIEW) ||
+      perms.includes(PERMISSIONS.DASHBOARD.VIEW)
+    );
+  });
 
-    this.storage.saveUser({
-      ...(current || SEED_VIEWER),
-      role: 'viewer'
-    });
-    return true;
+  readonly isCaptain = computed(() => {
+    if (this.isSuperAdmin()) return false;
+    const roleNames = this.userRoles().map((r) => r.toLowerCase());
+    if (roleNames.some((r) => r.includes('captain'))) return true;
+    const perms = this.permissions();
+    return (
+      perms.includes(PERMISSIONS.MATCH_PLAYING_XI.CREATE) &&
+      perms.includes(PERMISSIONS.TEAM_PLAYERS.CREATE) &&
+      !perms.includes(PERMISSIONS.LIVE_SCORE.CREATE)
+    );
+  });
+
+  readonly isScorer = computed(() => {
+    if (this.isSuperAdmin()) return false;
+    const roleNames = this.userRoles().map((r) => r.toLowerCase());
+    if (roleNames.some((r) => r.includes('scorer'))) return true;
+    const perms = this.permissions();
+    return (
+      perms.includes(PERMISSIONS.LIVE_SCORE.CREATE) ||
+      perms.includes(PERMISSIONS.BALL_BY_BALL.CREATE)
+    );
+  });
+
+  readonly isViewer = computed(
+    () => !this.isSuperAdmin() && !this.isCaptain() && !this.isScorer()
+  );
+
+  readonly currentRole = computed<UserRole>(() => {
+    if (this.isSuperAdmin()) return 'admin';
+    if (this.isScorer()) return 'scorer';
+    if (this.isCaptain()) return 'captain';
+    const roleNames = this.userRoles().map((r) => r.toLowerCase());
+    if (roleNames.some((r) => r.includes('player'))) return 'player';
+    return 'viewer';
+  });
+
+  readonly currentRoleLabel = computed<string>(() => {
+    const backendRoles = this.userRoles();
+    if (backendRoles.length > 0) {
+      return backendRoles[0];
+    }
+    switch (this.currentRole()) {
+      case 'admin':
+      case 'super_admin':
+        return 'Admin';
+      case 'captain':
+        return 'Captain';
+      case 'scorer':
+        return 'Scorer';
+      case 'player':
+        return 'Player';
+      default:
+        return 'Basic / Viewer';
+    }
+  });
+
+  readonly canScoreMatches = computed(
+    () =>
+      this.isSuperAdmin() ||
+      this.hasAnyPermission([
+        PERMISSIONS.LIVE_SCORE.CREATE,
+        PERMISSIONS.LIVE_SCORE.UPDATE,
+        PERMISSIONS.BALL_BY_BALL.CREATE,
+      ])
+  );
+
+  readonly canManageTeams = computed(
+    () =>
+      this.isSuperAdmin() ||
+      this.hasAnyPermission([PERMISSIONS.TEAMS.CREATE, PERMISSIONS.TEAMS.UPDATE])
+  );
+
+  readonly canManagePlayers = computed(
+    () =>
+      this.isSuperAdmin() ||
+      this.hasAnyPermission([PERMISSIONS.PLAYERS.CREATE, PERMISSIONS.PLAYERS.UPDATE])
+  );
+
+  readonly canManageTournaments = computed(
+    () =>
+      this.isSuperAdmin() ||
+      this.hasAnyPermission([
+        PERMISSIONS.TOURNAMENTS.CREATE,
+        PERMISSIONS.TOURNAMENTS.UPDATE,
+      ])
+  );
+
+  readonly canManageMatches = computed(
+    () =>
+      this.isSuperAdmin() ||
+      this.hasAnyPermission([PERMISSIONS.MATCHES.CREATE, PERMISSIONS.MATCHES.UPDATE])
+  );
+
+  readonly canManagePlayingXI = computed(
+    () =>
+      this.isSuperAdmin() ||
+      this.hasAnyPermission([
+        PERMISSIONS.MATCH_PLAYING_XI.CREATE,
+        PERMISSIONS.MATCH_PLAYING_XI.UPDATE,
+      ])
+  );
+
+  readonly canManageAdmin = computed(
+    () =>
+      this.isSuperAdmin() ||
+      this.hasAnyPermission([
+        PERMISSIONS.USERS.VIEW,
+        PERMISSIONS.ROLES.VIEW,
+        PERMISSIONS.GROUNDS.CREATE,
+      ])
+  );
+
+  hasPermission(permission: string): boolean {
+    if (!permission) return true;
+    return this.permissions().includes(permission);
   }
 
-  register(payload: RegisterPayload): Observable<User> {
-    const newUser: User = {
-      id: 'usr_' + Date.now(),
-      fullName: payload.fullName,
-      email: payload.email,
-      mobile: payload.mobile,
-      city: payload.city,
-      role: 'viewer', // New registered users default to viewer
-      avatarUrl: payload.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=250',
-      createdAt: new Date().toISOString()
-    };
+  hasAnyPermission(required: string[]): boolean {
+    if (!required || required.length === 0) return true;
+    const perms = this.permissions();
+    return required.some((p) => perms.includes(p));
+  }
 
-    return of(newUser).pipe(
-      delay(500),
-      tap((u) => {
-        this.storage.saveUser(u);
+  hasAllPermissions(required: string[]): boolean {
+    if (!required || required.length === 0) return true;
+    const perms = this.permissions();
+    return required.every((p) => perms.includes(p));
+  }
+
+  /**
+   * Real login against POST /api/tokens (tenant always 'root').
+   * Immediately loads personal profile and permissions from backend.
+   */
+  login(credentials: LoginCredentials): Observable<User> {
+    const email = credentials.identifier.trim();
+    const password = credentials.password;
+
+    return this.tokenService.getToken({ email, password }, DEFAULT_TENANT).pipe(
+      switchMap((tokenRes) => this.loadUserSession(tokenRes.token, email))
+    );
+  }
+
+  /**
+   * Refresh personal profile, permissions, and roles for an active session
+   */
+  refreshSession(): Observable<User | null> {
+    const token = this.tokenService.getAccessToken();
+    if (!token) return of(null);
+    const email = this.currentUser()?.email || '';
+    return this.loadUserSession(token, email).pipe(catchError(() => of(this.currentUser())));
+  }
+
+  private loadUserSession(token: string, fallbackEmail: string): Observable<User> {
+    const claims = this.tokenService.decodeToken(token);
+
+    return forkJoin({
+      profile: this.http.get<PersonalProfileDto>(API_ENDPOINTS.PERSONAL.PROFILE).pipe(
+        catchError(() => of(null))
+      ),
+      permissions: this.http.get<string[]>(API_ENDPOINTS.PERSONAL.PERMISSIONS).pipe(
+        catchError(() => of([] as string[]))
+      ),
+    }).pipe(
+      switchMap(({ profile, permissions }) => {
+        const userId = profile?.id || claims?.sub || claims?.nameidentifier || '';
+        const canFetchRoles = permissions.includes(PERMISSIONS.USER_ROLES.VIEW) && !!userId;
+
+        const roles$ = canFetchRoles
+          ? this.http.get<UserRoleDto[]>(API_ENDPOINTS.USERS.ROLES(userId)).pipe(
+              map((list) => list.filter((r) => r.enabled && r.roleName).map((r) => r.roleName!)),
+              catchError(() => of(this.extractRolesFromClaims(claims)))
+            )
+          : of(this.extractRolesFromClaims(claims));
+
+        return roles$.pipe(
+          map((roleNames) => {
+            const derivedRole = this.resolveRoleEnum(roleNames, permissions);
+            const fullName =
+              [profile?.firstName, profile?.lastName].filter(Boolean).join(' ').trim() ||
+              claims?.fullName ||
+              profile?.userName ||
+              fallbackEmail.split('@')[0] ||
+              'User';
+
+            const user: User = {
+              id: userId,
+              userName: profile?.userName || claims?.name,
+              firstName: profile?.firstName || claims?.name,
+              lastName: profile?.lastName || claims?.surname,
+              fullName,
+              email: profile?.email || claims?.email || fallbackEmail,
+              mobile: profile?.phoneNumber || claims?.mobile || '',
+              city: 'Chennai',
+              role: derivedRole,
+              roleNames,
+              permissions,
+              isActive: profile?.isActive ?? true,
+              emailConfirmed: profile?.emailConfirmed ?? true,
+              avatarUrl:
+                profile?.imageUrl ||
+                claims?.imageUrl ||
+                'https://ui-avatars.com/api/?background=16a34a&color=fff&bold=true&name=' +
+                  encodeURIComponent(fullName),
+              createdAt: new Date().toISOString(),
+            };
+
+            this.storage.savePermissions(permissions);
+            this.storage.saveUserRoles(roleNames);
+            this.storage.saveUser(user);
+            return user;
+          })
+        );
       })
     );
   }
 
-  forgotPassword(identifier: string): Observable<{ success: boolean; message: string }> {
-    return of({
-      success: true,
-      message: `Verification code sent successfully to ${identifier}. Use demo OTP: 123456`
-    }).pipe(delay(400));
+  private extractRolesFromClaims(claims: Record<string, unknown> | null): string[] {
+    if (!claims) return [];
+    const raw =
+      claims['roles'] ||
+      claims['role'] ||
+      claims['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+    if (Array.isArray(raw)) return raw.map(String);
+    if (typeof raw === 'string' && raw.trim()) return [raw.trim()];
+    return [];
   }
 
-  resetPassword(otp: string, newPass: string): Observable<{ success: boolean; message: string }> {
-    if (otp !== '123456' && otp.length !== 6) {
-      return throwError(() => new Error('Invalid OTP. Please check the code.'));
+  private resolveRoleEnum(roleNames: string[], permissions: string[]): UserRole {
+    const lower = roleNames.map((r) => r.toLowerCase());
+    if (
+      lower.some((r) => r === 'admin' || r === 'superadmin' || r === 'super_admin') ||
+      permissions.includes(PERMISSIONS.ROLES.VIEW) ||
+      permissions.includes(PERMISSIONS.USERS.VIEW)
+    ) {
+      return 'admin';
     }
-    return of({
-      success: true,
-      message: 'Password has been reset successfully. You can now login.'
-    }).pipe(delay(400));
+    if (
+      lower.some((r) => r.includes('scorer')) ||
+      permissions.includes(PERMISSIONS.LIVE_SCORE.CREATE) ||
+      permissions.includes(PERMISSIONS.BALL_BY_BALL.CREATE)
+    ) {
+      return 'scorer';
+    }
+    if (
+      lower.some((r) => r.includes('captain')) ||
+      (permissions.includes(PERMISSIONS.MATCH_PLAYING_XI.CREATE) &&
+        permissions.includes(PERMISSIONS.TEAM_PLAYERS.CREATE))
+    ) {
+      return 'captain';
+    }
+    if (lower.some((r) => r.includes('player'))) {
+      return 'player';
+    }
+    return 'viewer';
+  }
+
+  /**
+   * Self-register a new account via POST /api/users/self-register (tenant: root)
+   */
+  register(payload: RegisterPayload): Observable<string> {
+    const parts = (payload.fullName || '').trim().split(/\s+/);
+    const firstName = payload.firstName || parts[0] || 'User';
+    const lastName = payload.lastName || parts.slice(1).join(' ') || 'Player';
+    const userName =
+      payload.userName ||
+      payload.email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '') ||
+      firstName.toLowerCase();
+
+    return this.http.post(
+      API_ENDPOINTS.USERS.SELF_REGISTER,
+      {
+        firstName,
+        lastName,
+        email: payload.email.trim(),
+        userName,
+        password: payload.password,
+        confirmPassword: payload.confirmPassword || payload.password,
+        phoneNumber: payload.mobile || undefined,
+      },
+      { responseType: 'text' }
+    );
+  }
+
+  forgotPassword(email: string): Observable<string> {
+    return this.http.post(
+      API_ENDPOINTS.USERS.FORGOT_PASSWORD,
+      { email: email.trim() },
+      { responseType: 'text' }
+    );
+  }
+
+  resetPassword(email: string, token: string, password: string): Observable<string> {
+    return this.http.post(
+      API_ENDPOINTS.USERS.RESET_PASSWORD,
+      { email: email.trim(), token: token.trim(), password },
+      { responseType: 'text' }
+    );
+  }
+
+  fetchProfile(): Observable<PersonalProfileDto> {
+    return this.http.get<PersonalProfileDto>(API_ENDPOINTS.PERSONAL.PROFILE);
+  }
+
+  updateProfileApi(payload: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phoneNumber?: string;
+    deleteCurrentImage?: boolean;
+  }): Observable<void> {
+    return this.http
+      .put<void>(API_ENDPOINTS.PERSONAL.PROFILE, {
+        ...payload,
+        deleteCurrentImage: !!payload.deleteCurrentImage,
+      })
+      .pipe(
+        tap(() => {
+          const current = this.currentUser();
+          if (current) {
+            const fullName = `${payload.firstName} ${payload.lastName}`.trim();
+            this.storage.saveUser({
+              ...current,
+              firstName: payload.firstName,
+              lastName: payload.lastName,
+              fullName,
+              email: payload.email,
+              mobile: payload.phoneNumber || '',
+            });
+          }
+        })
+      );
+  }
+
+  changePassword(
+    password: string,
+    newPassword: string,
+    confirmNewPassword: string
+  ): Observable<void> {
+    return this.http.put<void>(API_ENDPOINTS.PERSONAL.CHANGE_PASSWORD, {
+      password,
+      newPassword,
+      confirmNewPassword,
+    });
+  }
+
+  getPersonalLogs(): Observable<AuditLogDto[]> {
+    return this.http.get<AuditLogDto[]>(API_ENDPOINTS.PERSONAL.LOGS);
   }
 
   logout(): void {
+    this.tokenService.clearTokens();
+    this.storage.clearCachedData();
     this.storage.saveUser(null);
     this.router.navigate(['/login']);
   }
@@ -136,9 +414,7 @@ export class AuthService {
   updateProfile(updates: Partial<User>): void {
     const current = this.currentUser();
     if (current) {
-      const updated = { ...current, ...updates };
-      this.storage.saveUser(updated);
+      this.storage.saveUser({ ...current, ...updates });
     }
   }
 }
-

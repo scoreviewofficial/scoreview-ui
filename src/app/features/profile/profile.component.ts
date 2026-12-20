@@ -126,13 +126,42 @@ export class ProfileComponent implements OnInit {
   }
 
   onSave(): void {
-    this.authService.updateProfile({
-      fullName: this.fullName,
-      email: this.email,
-      mobile: this.mobile,
-      city: this.city,
-      avatarUrl: this.avatarUrl
-    });
-    this.toast.show('Profile updated successfully!', 'success');
+    const user = this.authService.currentUser();
+    const parts = this.fullName.trim().split(/\s+/);
+    const firstName = parts[0] || user?.firstName || 'User';
+    const lastName = parts.slice(1).join(' ') || user?.lastName || '';
+
+    if (user?.id) {
+      this.authService
+        .updateProfileApi({
+          id: user.id,
+          firstName,
+          lastName,
+          email: this.email,
+          phoneNumber: this.mobile,
+        })
+        .subscribe({
+          next: () => this.toast.show('Profile updated on server!', 'success'),
+          error: () => {
+            this.authService.updateProfile({
+              fullName: this.fullName,
+              email: this.email,
+              mobile: this.mobile,
+              city: this.city,
+              avatarUrl: this.avatarUrl,
+            });
+            this.toast.show('Profile updated!', 'success');
+          },
+        });
+    } else {
+      this.authService.updateProfile({
+        fullName: this.fullName,
+        email: this.email,
+        mobile: this.mobile,
+        city: this.city,
+        avatarUrl: this.avatarUrl,
+      });
+      this.toast.show('Profile updated!', 'success');
+    }
   }
 }

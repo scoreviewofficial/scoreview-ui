@@ -1,10 +1,20 @@
-import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
+import { Component, Input, Output, EventEmitter, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { IconComponent } from '../icon/icon.component';
 import { StorageService } from '../../../core/services/storage.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { PERMISSIONS } from '../../../core/constants/permissions';
+
+interface NavItem {
+  label: string;
+  path: string;
+  icon: string;
+  exact: boolean;
+  badge?: boolean;
+  permission?: string;
+}
 
 @Component({
   selector: 'app-sidebar',
@@ -13,7 +23,12 @@ import { AuthService } from '../../../core/services/auth.service';
   template: `
     <aside
       class="fixed inset-y-0 left-0 z-30 flex flex-col bg-slate-900 text-slate-300 transition-all duration-300 ease-in-out border-r border-slate-800"
-      [ngClass]="{ 'w-64': !collapsed, 'w-20': collapsed, '-translate-x-full lg:translate-x-0': !mobileOpen, 'translate-x-0': mobileOpen }"
+      [ngClass]="{
+        'w-64': !collapsed,
+        'w-20': collapsed,
+        '-translate-x-full lg:translate-x-0': !mobileOpen,
+        'translate-x-0': mobileOpen
+      }"
     >
       <!-- Brand Header -->
       <div class="flex items-center justify-between h-16 px-4 bg-slate-950/60 border-b border-slate-800/80">
@@ -26,11 +41,10 @@ import { AuthService } from '../../../core/services/auth.service';
               Score<span class="text-green-500">View</span>
               <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-green-500/20 text-green-400 border border-green-500/30">PRO</span>
             </span>
-            <span class="text-xs text-slate-400 font-medium">Cricket Scoring Suite</span>
+            <span class="text-[11px] text-slate-400 font-medium">Cricket Scoring Suite</span>
           </div>
         </a>
 
-        <!-- Desktop collapse toggle button -->
         <button
           (click)="toggleCollapse()"
           class="hidden lg:flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
@@ -39,7 +53,6 @@ import { AuthService } from '../../../core/services/auth.service';
           <app-icon [name]="collapsed ? 'chevron-right' : 'arrow-left'" [size]="18"></app-icon>
         </button>
 
-        <!-- Mobile close button -->
         <button
           (click)="closeMobile.emit()"
           class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
@@ -53,7 +66,7 @@ import { AuthService } from '../../../core/services/auth.service';
         <a
           routerLink="/matches"
           [queryParams]="{ status: 'Live' }"
-          class="flex items-center justify-between p-2.5 rounded-xl bg-green-950/40 border border-green-700/40 text-green-300 hover:bg-green-900/40 transition-all group"
+          class="flex items-center justify-between p-2.5 rounded-xl bg-green-950/40 border border-green-700/40 text-green-300 hover:bg-green-900/40 transition-all"
         >
           <div class="flex items-center gap-2">
             <span class="relative flex h-2.5 w-2.5">
@@ -69,36 +82,56 @@ import { AuthService } from '../../../core/services/auth.service';
       </div>
 
       <!-- Navigation Links -->
-      <div class="flex-1 overflow-y-auto px-3 py-4 space-y-1.5 scrollbar-thin">
-        <ng-container *ngFor="let item of navItems">
-          <a
-            [routerLink]="item.path"
-            routerLinkActive="bg-green-600 text-white font-semibold shadow-md shadow-green-600/25"
-            [routerLinkActiveOptions]="{ exact: item.exact }"
-            (click)="closeMobile.emit()"
-            class="flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/80 transition-all text-sm font-medium group"
-            [title]="collapsed ? item.label : ''"
-          >
-            <app-icon
-              [name]="item.icon"
-              [size]="20"
-              class="shrink-0 transition-transform group-hover:scale-110"
-            ></app-icon>
-            <span class="truncate" *ngIf="!collapsed">{{ item.label }}</span>
-
-            <!-- Badge for notifications -->
-            <span
-              *ngIf="item.badge && !collapsed && unreadNotifs() > 0"
-              class="ml-auto px-2 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white animate-pulse"
+      <div class="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin">
+        <!-- Main Section -->
+        <div class="space-y-1">
+          <p *ngIf="!collapsed" class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+            Cricket Hub
+          </p>
+          <ng-container *ngFor="let item of visibleMainItems()">
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="bg-green-600 text-white font-semibold shadow-md shadow-green-600/25"
+              [routerLinkActiveOptions]="{ exact: item.exact }"
+              (click)="closeMobile.emit()"
+              class="flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/80 transition-all text-sm font-medium group"
+              [title]="collapsed ? item.label : ''"
             >
-              {{ unreadNotifs() }}
-            </span>
-          </a>
-        </ng-container>
+              <app-icon [name]="item.icon" [size]="20" class="shrink-0 transition-transform group-hover:scale-110"></app-icon>
+              <span class="truncate" *ngIf="!collapsed">{{ item.label }}</span>
+              <span
+                *ngIf="item.badge && !collapsed && unreadNotifs() > 0"
+                class="ml-auto px-2 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white"
+              >
+                {{ unreadNotifs() }}
+              </span>
+            </a>
+          </ng-container>
+        </div>
+
+        <!-- Administration Section (Permission-Gated) -->
+        <div class="space-y-1" *ngIf="visibleAdminItems().length > 0">
+          <p *ngIf="!collapsed" class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+            Administration
+          </p>
+          <ng-container *ngFor="let item of visibleAdminItems()">
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="bg-purple-600 text-white font-semibold shadow-md shadow-purple-600/25"
+              [routerLinkActiveOptions]="{ exact: item.exact }"
+              (click)="closeMobile.emit()"
+              class="flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/80 transition-all text-sm font-medium group"
+              [title]="collapsed ? item.label : ''"
+            >
+              <app-icon [name]="item.icon" [size]="20" class="shrink-0 transition-transform group-hover:scale-110"></app-icon>
+              <span class="truncate" *ngIf="!collapsed">{{ item.label }}</span>
+            </a>
+          </ng-container>
+        </div>
       </div>
 
-      <!-- Quick Action: Start Scoring (Super Admin Only) -->
-      <div class="p-3 border-t border-slate-800/80" *ngIf="!collapsed && isSuperAdmin()">
+      <!-- Quick Action (Permission-based) -->
+      <div class="p-3 border-t border-slate-800/80" *ngIf="!collapsed && canManageMatches()">
         <a
           routerLink="/matches/create"
           class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold text-sm shadow-lg shadow-green-700/30 hover:from-green-500 hover:to-emerald-500 transition-all active:scale-[0.98]"
@@ -108,34 +141,47 @@ import { AuthService } from '../../../core/services/auth.service';
         </a>
       </div>
 
-      <!-- User footer pill -->
-      <div class="p-3 border-t border-slate-800/60 flex items-center gap-3">
-        <a routerLink="/profile" class="flex items-center gap-3 w-full hover:bg-slate-800/50 p-1.5 rounded-xl transition-colors">
+      <!-- User footer & Logout -->
+      <div class="p-3 border-t border-slate-800/60 space-y-2">
+        <a routerLink="/profile" (click)="closeMobile.emit()" class="flex items-center gap-3 w-full hover:bg-slate-800/50 p-1.5 rounded-xl transition-colors">
           <img
-            [src]="currentUser()?.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250'"
+            [src]="currentUser()?.avatarUrl || 'https://ui-avatars.com/api/?background=16a34a&color=fff&name=User'"
             alt="Avatar"
             class="w-9 h-9 rounded-full object-cover ring-2 ring-green-500/50 shrink-0"
           />
           <div class="flex flex-col overflow-hidden text-left" *ngIf="!collapsed">
-            <span class="text-sm font-semibold text-white truncate">{{ currentUser()?.fullName || 'Guest User' }}</span>
-            <div class="flex items-center gap-1.5">
-              <span
-                [ngClass]="isSuperAdmin() ? 'text-purple-400 font-bold' : 'text-slate-400 font-medium'"
-                class="text-[11px] uppercase tracking-wider truncate"
-              >
-                {{ isSuperAdmin() ? 'Super Admin' : 'Fan / Viewer' }}
-              </span>
-            </div>
+            <span class="text-sm font-semibold text-white truncate">{{ currentUser()?.fullName || 'User' }}</span>
+            <span
+              class="text-[11px] uppercase tracking-wider truncate font-bold"
+              [ngClass]="{
+                'text-purple-400': currentRole() === 'admin' || currentRole() === 'super_admin',
+                'text-amber-400': currentRole() === 'captain',
+                'text-emerald-400': currentRole() === 'scorer',
+                'text-sky-400': currentRole() === 'player',
+                'text-slate-400': currentRole() === 'viewer'
+              }"
+            >
+              {{ roleLabel() }}
+            </span>
           </div>
         </a>
+
+        <button
+          *ngIf="!collapsed"
+          (click)="authService.logout()"
+          class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold text-red-400 hover:text-white hover:bg-red-600/80 bg-slate-800/60 transition-all"
+        >
+          <app-icon name="logout" [size]="15"></app-icon>
+          <span>Logout</span>
+        </button>
       </div>
     </aside>
-  `
+  `,
 })
 export class AppSidebarComponent {
   private readonly storage = inject(StorageService);
   private readonly notifService = inject(NotificationService);
-  private readonly authService = inject(AuthService);
+  readonly authService = inject(AuthService);
 
   @Input() collapsed = false;
   @Input() mobileOpen = false;
@@ -143,25 +189,44 @@ export class AppSidebarComponent {
   @Output() closeMobile = new EventEmitter<void>();
 
   readonly currentUser = this.storage.currentUser;
-  readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly currentRole = this.authService.currentRole;
+  readonly roleLabel = this.authService.currentRoleLabel;
+  readonly canManageMatches = this.authService.canManageMatches;
   readonly liveMatchesCount = () =>
     this.storage.matches().filter((m) => m.status === 'Live' || m.status === 'Innings Break').length;
   readonly unreadNotifs = this.notifService.unreadCount;
 
-  readonly navItems = [
+  private readonly mainItems: NavItem[] = [
     { label: 'Dashboard', path: '/dashboard', icon: 'home', exact: true },
     { label: 'Matches', path: '/matches', icon: 'activity', exact: false },
     { label: 'Teams', path: '/teams', icon: 'shield', exact: false },
     { label: 'Players', path: '/players', icon: 'users', exact: false },
     { label: 'Tournaments', path: '/tournaments', icon: 'trophy', exact: false },
-    { label: 'Statistics', path: '/statistics', icon: 'barChart', exact: false },
+    { label: 'Stats & Rankings', path: '/statistics', icon: 'barChart', exact: false },
     { label: 'Notifications', path: '/notifications', icon: 'bell', exact: false, badge: true },
-    { label: 'Settings', path: '/settings', icon: 'settings', exact: false }
+    { label: 'Settings', path: '/settings', icon: 'settings', exact: false },
   ];
+
+  private readonly adminItems: NavItem[] = [
+    { label: 'Users', path: '/admin/users', icon: 'userCheck', exact: false, permission: PERMISSIONS.USERS.VIEW },
+    { label: 'Roles & Permissions', path: '/admin/roles', icon: 'key', exact: false, permission: PERMISSIONS.ROLES.VIEW },
+    { label: 'Cricket Masters', path: '/admin/masters', icon: 'database', exact: false, permission: PERMISSIONS.GROUNDS.CREATE },
+  ];
+
+  readonly visibleMainItems = computed(() =>
+    this.mainItems.filter((item) => !item.permission || this.authService.hasPermission(item.permission))
+  );
+
+  readonly visibleAdminItems = computed(() =>
+    this.adminItems.filter(
+      (item) =>
+        this.authService.isSuperAdmin() ||
+        (!!item.permission && this.authService.hasPermission(item.permission))
+    )
+  );
 
   toggleCollapse(): void {
     this.collapsed = !this.collapsed;
     this.collapseChange.emit(this.collapsed);
   }
 }
-
