@@ -81,7 +81,10 @@ export class ScoringService {
       innings: match.innings
     });
 
-    const isLegalBall = payload.extraType !== 'wide' && payload.extraType !== 'no-ball';
+    const isLegalBall =
+      payload.extraType !== 'wide' &&
+      payload.extraType !== 'no-ball' &&
+      payload.extraType !== 'penalty';
     const totalRunsThisBall = payload.runsBat + payload.runsExtra;
 
     // Resolve Player references
@@ -185,8 +188,8 @@ export class ScoringService {
     }
 
     // 3. Update Batter Stats
-    // Wide does not count as ball faced by batter; No-ball counts as ball faced
-    if (payload.extraType !== 'wide') {
+    // Wide and penalty do not count as a ball faced; no-ball does
+    if (payload.extraType !== 'wide' && payload.extraType !== 'penalty') {
       strikerCard.balls++;
     }
     strikerCard.runs += payload.runsBat;
@@ -220,7 +223,10 @@ export class ScoringService {
     // 5. Handle Wicket
     let wicketDetails: WicketDetails | undefined;
     if (payload.isWicket && payload.wicket) {
-      currentInnings.wickets++;
+      const isRetiredHurt = payload.wicket.type === 'retired-hurt';
+      if (!isRetiredHurt) {
+        currentInnings.wickets++;
+      }
       const playerOut = allPlayers.find((p) => p.id === payload.wicket?.playerOutId) || striker;
       const fielder = allPlayers.find((p) => p.id === payload.wicket?.fielderId);
 
@@ -255,19 +261,20 @@ export class ScoringService {
       // Update batter scorecard
       const outCard = currentInnings.battingScores.find((b) => b.playerId === playerOut.id);
       if (outCard) {
-        outCard.isOut = true;
+        outCard.isOut = !isRetiredHurt;
         outCard.isCurrentlyBatting = false;
-        outCard.dismissal = dismissalStr;
+        outCard.dismissal = isRetiredHurt ? 'retired hurt' : dismissalStr;
       }
 
-      // Fall of Wickets
-      currentInnings.fallOfWickets.push({
-        wicketNumber: currentInnings.wickets,
-        runs: currentInnings.totalRuns,
-        overs: this.ballsToOversString(currentInnings.legalBalls),
-        playerOutName: playerOut.fullName,
-        playerId: playerOut.id
-      });
+      if (!isRetiredHurt) {
+        currentInnings.fallOfWickets.push({
+          wicketNumber: currentInnings.wickets,
+          runs: currentInnings.totalRuns,
+          overs: this.ballsToOversString(currentInnings.legalBalls),
+          playerOutName: playerOut.fullName,
+          playerId: playerOut.id
+        });
+      }
 
       wicketDetails = {
         type: payload.wicket.type,
@@ -333,6 +340,9 @@ export class ScoringService {
       } else if (payload.extraType === 'leg-bye') {
         comm = `Leg Bye! Glanced off the pad for ${payload.runsExtra} run(s).`;
         displayBall = `${payload.runsExtra}Lb`;
+      } else if (payload.extraType === 'penalty') {
+        comm = `Penalty! ${payload.runsExtra} run(s) awarded.`;
+        displayBall = `${payload.runsExtra}P`;
       } else if (payload.runsBat === 0) {
         comm = `Dot ball. Good tight line and length by ${bowler.fullName}. Defended back.`;
         displayBall = '0';
@@ -655,6 +665,175 @@ export class ScoringService {
       });
     }
 
+    this.storage.saveMatches(allMatches);
+    return of(match);
+  }
+
+  endInnings(matchId: string): Observable<Match> {
+    const allMatches = this.storage.matches();
+    const matchIndex = allMatches.findIndex((m) => m.id === matchId);
+    if (matchIndex === -1) throw new Error('Match not found');
+
+    const match = JSON.parse(JSON.stringify(allMatches[matchIndex])) as Match;
+    const currentInnings = match.innings[match.currentInningsNumber - 1];
+    currentInnings.isCompleted = true;
+    currentInnings.declared = true;
+
+    if (match.currentInningsNumber === 1) {
+      match.status = 'Innings Break';
+      match.innings[1].target = currentInnings.totalRuns + 1;
+    } else {
+      match.status = 'Completed';
+      const target = currentInnings.target || match.innings[0].totalRuns + 1;
+      const battingWon = currentInnings.totalRuns >= target;
+      const tied = currentInnings.totalRuns === target - 1;
+      if (battingWon) {
+        const wicketsRemaining = 10 - currentInnings.wickets;
+        match.result = {
+          winnerId: currentInnings.battingTeamId,
+          winnerName: currentInnings.battingTeamName,
+          margin: `Won by ${wicketsRemaining} wicket${wicketsRemaining === 1 ? '' : 's'}`,
+          summary: `${currentInnings.battingTeamName} won the match.`,
+          completedAt: new Date().toISOString()
+        };
+      } else if (tied) {
+        match.result = {
+          isTie: true,
+          margin: 'Match Tied',
+          summary: `Match tied. Both teams scored ${currentInnings.totalRuns}.`,
+          completedAt: new Date().toISOString()
+        };
+      } else {
+        const runDeficit = target - 1 - currentInnings.totalRuns;
+        match.result = {
+          winnerId: currentInnings.bowlingTeamId,
+          winnerName: currentInnings.bowlingTeamName,
+          margin: `Won by ${runDeficit} run${runDeficit === 1 ? '' : 's'}`,
+          summary: `${currentInnings.bowlingTeamName} won by ${runDeficit} runs.`,
+          completedAt: new Date().toISOString()
+        };
+      }
+      this.updateTournamentAndTeamRecords(match);
+    }
+
+    allMatches[matchIndex] = match;
+    this.storage.saveMatches(allMatches);
+    return of(match);
+  }
+
+  changeBatter(matchId: string, role: 'striker' | 'non-striker', newBatterId: string): Observable<Match> {
+    const allMatches = this.storage.matches();
+    const match = allMatches.find((m) => m.id === matchId);
+    if (!match) throw new Error('Match not found');
+
+    const newBatter = this.storage.players().find((p) => p.id === newBatterId);
+    if (!newBatter) throw new Error('Batter not found');
+
+    if (role === 'striker') {
+      match.currentStrikerId = newBatterId;
+    } else {
+      match.currentNonStrikerId = newBatterId;
+    }
+
+    const currentInnings = match.innings[match.currentInningsNumber - 1];
+    let card = currentInnings.battingScores.find((b) => b.playerId === newBatterId);
+    if (!card) {
+      card = {
+        playerId: newBatter.id,
+        playerName: newBatter.fullName,
+        runs: 0,
+        balls: 0,
+        fours: 0,
+        sixes: 0,
+        strikeRate: 0,
+        isOut: false,
+        isCurrentlyBatting: true,
+        isStriker: role === 'striker',
+        order: currentInnings.battingScores.length + 1
+      };
+      currentInnings.battingScores.push(card);
+    } else {
+      card.isCurrentlyBatting = true;
+      card.isOut = false;
+    }
+
+    currentInnings.battingScores.forEach((b) => {
+      b.isStriker = b.playerId === match.currentStrikerId;
+      if (b.playerId !== match.currentStrikerId && b.playerId !== match.currentNonStrikerId && !b.isOut) {
+        b.isCurrentlyBatting = false;
+      }
+    });
+
+    this.storage.saveMatches(allMatches);
+    return of(match);
+  }
+
+  updateToss(matchId: string, winnerId: string, decision: 'bat' | 'bowl'): Observable<Match> {
+    const allMatches = this.storage.matches();
+    const match = allMatches.find((m) => m.id === matchId);
+    if (!match) throw new Error('Match not found');
+
+    const winnerName = winnerId === match.teamAId ? match.teamAName : match.teamBName;
+    match.toss = { winnerId, winnerName, decision };
+
+    const hasBalls = match.innings[0].ballEvents.length > 0 || match.innings[1].ballEvents.length > 0;
+    if (!hasBalls) {
+      const teamABatsFirst =
+        (winnerId === match.teamAId && decision === 'bat') ||
+        (winnerId === match.teamBId && decision === 'bowl');
+
+      const firstBatId = teamABatsFirst ? match.teamAId : match.teamBId;
+      const firstBatName = teamABatsFirst ? match.teamAName : match.teamBName;
+      const firstBowlId = teamABatsFirst ? match.teamBId : match.teamAId;
+      const firstBowlName = teamABatsFirst ? match.teamBName : match.teamAName;
+
+      match.innings[0].battingTeamId = firstBatId;
+      match.innings[0].battingTeamName = firstBatName;
+      match.innings[0].bowlingTeamId = firstBowlId;
+      match.innings[0].bowlingTeamName = firstBowlName;
+
+      match.innings[1].battingTeamId = firstBowlId;
+      match.innings[1].battingTeamName = firstBowlName;
+      match.innings[1].bowlingTeamId = firstBatId;
+      match.innings[1].bowlingTeamName = firstBatName;
+
+      // Clear openers so scorer selects from the updated batting/bowling teams
+      match.currentStrikerId = undefined;
+      match.currentNonStrikerId = undefined;
+      match.currentBowlerId = undefined;
+    }
+
+    this.storage.saveMatches(allMatches);
+    return of(match);
+  }
+
+  updateTotalOvers(matchId: string, totalOvers: number): Observable<Match> {
+    const allMatches = this.storage.matches();
+    const match = allMatches.find((m) => m.id === matchId);
+    if (!match) throw new Error('Match not found');
+
+    if (totalOvers > 0) {
+      match.totalOvers = totalOvers;
+      this.storage.saveMatches(allMatches);
+    }
+    return of(match);
+  }
+
+  abandonMatch(matchId: string, reason = 'Match abandoned / No result'): Observable<Match> {
+    const allMatches = this.storage.matches();
+    const matchIndex = allMatches.findIndex((m) => m.id === matchId);
+    if (matchIndex === -1) throw new Error('Match not found');
+
+    const match = JSON.parse(JSON.stringify(allMatches[matchIndex])) as Match;
+    match.status = 'Abandoned';
+    match.result = {
+      isNoResult: true,
+      margin: 'No Result',
+      summary: reason,
+      completedAt: new Date().toISOString()
+    };
+
+    allMatches[matchIndex] = match;
     this.storage.saveMatches(allMatches);
     return of(match);
   }

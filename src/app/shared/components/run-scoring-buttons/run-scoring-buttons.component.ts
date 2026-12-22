@@ -80,53 +80,86 @@ import { ModalComponent } from '../modal/modal.component';
         </div>
       </div>
 
-      <!-- 2. Extras & Wickets Row -->
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        <!-- Wide -->
-        <button
-          (click)="scoreExtra('wide', 1)"
-          class="min-h-[46px] rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 border border-amber-300 text-amber-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition-all"
-        >
-          <span>Wide (+1)</span>
-        </button>
+      <!-- 2. Extras: every run amount a scorer needs -->
+      <div class="space-y-2">
+        <div>
+          <span class="text-[11px] font-bold text-amber-700 uppercase tracking-wider">Wide</span>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 mt-1">
+            <button
+              *ngFor="let n of wideRuns"
+              (click)="scoreExtra('wide', n)"
+              class="min-h-[42px] rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 border border-amber-300 text-amber-800 font-black text-xs transition-all"
+            >
+              {{ n === 1 ? 'Wd' : 'Wd+' + (n - 1) }}
+            </button>
+          </div>
+        </div>
 
-        <!-- No Ball -->
-        <button
-          (click)="scoreExtra('no-ball', 1)"
-          class="min-h-[46px] rounded-xl bg-orange-50 hover:bg-orange-100 active:scale-95 border border-orange-300 text-orange-800 font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition-all"
-        >
-          <span>No Ball (+1)</span>
-        </button>
+        <div>
+          <span class="text-[11px] font-bold text-orange-700 uppercase tracking-wider">No Ball <span class="font-semibold normal-case text-orange-500">(+1 extra, bat runs below)</span></span>
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-1.5 mt-1">
+            <button
+              *ngFor="let n of noBallBatRuns"
+              (click)="scoreNoBall(n)"
+              class="min-h-[42px] rounded-xl bg-orange-50 hover:bg-orange-100 active:scale-95 border border-orange-300 text-orange-800 font-black text-xs transition-all"
+            >
+              {{ n === 0 ? 'NB' : 'NB+' + n }}
+            </button>
+          </div>
+        </div>
 
-        <!-- Bye -->
-        <button
-          (click)="scoreExtra('bye', 1)"
-          class="min-h-[46px] rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-300 text-slate-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition-all"
-        >
-          <span>Bye (+1)</span>
-        </button>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Bye</span>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 mt-1">
+              <button
+                *ngFor="let n of byeRuns"
+                (click)="scoreExtra('bye', n)"
+                class="min-h-[42px] rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-300 text-slate-700 font-black text-xs transition-all"
+              >
+                {{ n }}B
+              </button>
+            </div>
+          </div>
+          <div>
+            <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Leg Bye</span>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 mt-1">
+              <button
+                *ngFor="let n of byeRuns"
+                (click)="scoreExtra('leg-bye', n)"
+                class="min-h-[42px] rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-300 text-slate-700 font-black text-xs transition-all"
+              >
+                {{ n }}LB
+              </button>
+            </div>
+          </div>
+        </div>
 
-        <!-- Leg Bye -->
-        <button
-          (click)="scoreExtra('leg-bye', 1)"
-          class="min-h-[46px] rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-300 text-slate-700 font-bold text-xs sm:text-sm flex items-center justify-center gap-1 transition-all"
-        >
-          <span>Leg Bye (+1)</span>
-        </button>
-
-        <!-- WICKET BUTTON (Large Red prominent) -->
-        <button
-          (click)="openWicketModal()"
-          class="col-span-2 sm:col-span-1 min-h-[46px] rounded-xl bg-red-600 hover:bg-red-700 active:scale-95 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md shadow-red-600/30 transition-all uppercase tracking-wider"
-        >
-          <app-icon name="trash" [size]="16"></app-icon>
-          <span>OUT / WICKET</span>
-        </button>
+        <div>
+          <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Penalty</span>
+          <div class="grid grid-cols-3 gap-1.5 mt-1">
+            <button
+              *ngFor="let n of penaltyRuns"
+              (click)="scoreExtra('penalty', n)"
+              class="min-h-[42px] rounded-xl bg-slate-50 hover:bg-slate-100 active:scale-95 border border-slate-300 text-slate-700 font-black text-xs transition-all"
+            >
+              +{{ n }} Penalty
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- 3. Utility Controls Row (Undo, Swap Strike, Change Bowler, Custom Note) -->
-      <div class="pt-2 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        <!-- Undo Last Ball -->
+      <!-- Wicket -->
+      <button
+        (click)="openWicketModal()"
+        class="w-full min-h-[50px] rounded-xl bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white font-black text-sm flex items-center justify-center gap-1.5 shadow-md shadow-red-600/30 transition-all uppercase tracking-wider"
+      >
+        <app-icon name="trash" [size]="16"></app-icon>
+        <span>Out / Wicket</span>
+      </button>
+
+      <!-- Match controls -->
+      <div class="pt-2 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
         <button
           (click)="undo.emit()"
           class="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center gap-1.5 transition-colors"
@@ -136,7 +169,6 @@ import { ModalComponent } from '../modal/modal.component';
           <span>Undo Ball</span>
         </button>
 
-        <!-- Swap Strike -->
         <button
           (click)="swapStrike.emit()"
           class="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center gap-1.5 transition-colors"
@@ -146,7 +178,6 @@ import { ModalComponent } from '../modal/modal.component';
           <span>Swap Strike</span>
         </button>
 
-        <!-- Change Bowler -->
         <button
           (click)="openBowlerModal()"
           class="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center gap-1.5 transition-colors"
@@ -156,13 +187,50 @@ import { ModalComponent } from '../modal/modal.component';
           <span>Change Bowler</span>
         </button>
 
-        <!-- Custom Commentary -->
+        <button
+          (click)="openBatterModal()"
+          class="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center gap-1.5 transition-colors"
+          title="Manually change striker or non-striker"
+        >
+          <app-icon name="cricketBat" [size]="16" class="text-blue-600"></app-icon>
+          <span>Change Batter</span>
+        </button>
+
         <button
           (click)="showCommentaryModal.set(true)"
           class="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center gap-1.5 transition-colors"
         >
           <app-icon name="edit" [size]="16" class="text-green-600"></app-icon>
           <span>Add Note</span>
+        </button>
+
+        <button
+          (click)="openRetiredModal()"
+          class="min-h-[44px] rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold flex items-center justify-center gap-1.5 transition-colors"
+        >
+          <span>Retired Hurt</span>
+        </button>
+
+        <button
+          (click)="editOvers.emit()"
+          class="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold flex items-center justify-center gap-1.5 transition-colors"
+          title="Adjust total overs for this match"
+        >
+          <span>Overs ({{ match.totalOvers }})</span>
+        </button>
+
+        <button
+          (click)="showEndInningsConfirm.set(true)"
+          class="min-h-[44px] rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-white font-bold flex items-center justify-center gap-1.5 transition-colors"
+        >
+          <span>End Innings</span>
+        </button>
+
+        <button
+          (click)="showAbandonConfirm.set(true)"
+          class="min-h-[44px] rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-bold flex items-center justify-center gap-1.5 transition-colors"
+        >
+          <span>Abandon Match</span>
         </button>
       </div>
     </div>
@@ -232,6 +300,38 @@ import { ModalComponent } from '../modal/modal.component';
           </select>
         </div>
 
+        <!-- Optional Runs & Extra on Wicket Ball -->
+        <div class="grid grid-cols-2 gap-3" *ngIf="selectedDismissalType !== 'retired-hurt' && selectedDismissalType !== 'retired-out'">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Extra on Ball</label>
+            <select
+              [(ngModel)]="selectedWicketExtraType"
+              class="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20"
+            >
+              <option value="none">None (Legal Ball)</option>
+              <option value="wide">Wide (+1 extra)</option>
+              <option value="no-ball">No Ball (+1 extra)</option>
+              <option value="bye">Bye</option>
+              <option value="leg-bye">Leg Bye</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              {{ selectedWicketExtraType === 'bye' || selectedWicketExtraType === 'leg-bye' ? 'Extra Runs' : 'Bat Runs' }}
+            </label>
+            <select
+              [(ngModel)]="selectedWicketRuns"
+              class="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20"
+            >
+              <option [ngValue]="0">0</option>
+              <option [ngValue]="1">1</option>
+              <option [ngValue]="2">2</option>
+              <option [ngValue]="3">3</option>
+              <option [ngValue]="4">4</option>
+            </select>
+          </div>
+        </div>
+
         <!-- Next Batter Selection -->
         <div>
           <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Incoming New Batter</label>
@@ -260,6 +360,126 @@ import { ModalComponent } from '../modal/modal.component';
             class="px-5 py-2 rounded-xl bg-red-600 text-white font-bold text-xs shadow-sm hover:bg-red-700"
           >
             Confirm Wicket
+          </button>
+        </div>
+      </div>
+    </app-modal>
+
+    <!-- CHANGE BATTER MODAL -->
+    <app-modal [isOpen]="showBatterModal()" title="Change Batter" (close)="showBatterModal.set(false)">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Which End?</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              (click)="batterRoleToChange = 'striker'"
+              class="p-2.5 rounded-xl border text-xs font-bold transition-all"
+              [ngClass]="{
+                'border-blue-600 bg-blue-50 text-blue-700': batterRoleToChange === 'striker',
+                'border-slate-200 text-slate-700': batterRoleToChange !== 'striker'
+              }"
+            >
+              Striker: {{ strikerName }}
+            </button>
+            <button
+              type="button"
+              (click)="batterRoleToChange = 'non-striker'"
+              class="p-2.5 rounded-xl border text-xs font-bold transition-all"
+              [ngClass]="{
+                'border-blue-600 bg-blue-50 text-blue-700': batterRoleToChange === 'non-striker',
+                'border-slate-200 text-slate-700': batterRoleToChange !== 'non-striker'
+              }"
+            >
+              Non-Striker: {{ nonStrikerName }}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Select Batter</label>
+          <select
+            [(ngModel)]="replacementBatterId"
+            class="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20"
+          >
+            <option value="">Choose Batter...</option>
+            <option *ngFor="let p of availableBatters" [value]="p.id">
+              {{ p.fullName }} ({{ p.role }})
+            </option>
+          </select>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button
+            type="button"
+            (click)="showBatterModal.set(false)"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            (click)="confirmChangeBatter()"
+            [disabled]="!replacementBatterId"
+            class="px-5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 disabled:opacity-50"
+          >
+            Update Batter
+          </button>
+        </div>
+      </div>
+    </app-modal>
+
+    <!-- END INNINGS CONFIRMATION -->
+    <app-modal [isOpen]="showEndInningsConfirm()" title="End Current Innings?" (close)="showEndInningsConfirm.set(false)">
+      <div class="space-y-4">
+        <p class="text-xs sm:text-sm text-slate-600">
+          Are you sure you want to end <strong>Innings {{ match.currentInningsNumber }}</strong> ({{ currentInnings.battingTeamName }}: {{ currentInnings.totalRuns }}/{{ currentInnings.wickets }} in {{ currentInnings.overs }} ov)?
+        </p>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            (click)="showEndInningsConfirm.set(false)"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            (click)="confirmEndInnings()"
+            class="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800"
+          >
+            End Innings
+          </button>
+        </div>
+      </div>
+    </app-modal>
+
+    <!-- ABANDON MATCH CONFIRMATION -->
+    <app-modal [isOpen]="showAbandonConfirm()" title="Abandon Match?" (close)="showAbandonConfirm.set(false)">
+      <div class="space-y-4">
+        <p class="text-xs sm:text-sm text-slate-600">
+          This will mark the match as <strong>Abandoned / No Result</strong>. You can provide a short reason below.
+        </p>
+        <input
+          type="text"
+          [(ngModel)]="abandonReason"
+          placeholder="e.g. Rain interruption / Bad light"
+          class="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20"
+        />
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            (click)="showAbandonConfirm.set(false)"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            (click)="confirmAbandonMatch()"
+            class="px-5 py-2 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-700"
+          >
+            Abandon Match
           </button>
         </div>
       </div>
@@ -326,15 +546,27 @@ export class RunScoringButtonsComponent {
   @Output() undo = new EventEmitter<void>();
   @Output() swapStrike = new EventEmitter<void>();
   @Output() changeBowler = new EventEmitter<string>();
+  @Output() changeBatter = new EventEmitter<{ role: 'striker' | 'non-striker'; batterId: string }>();
+  @Output() editOvers = new EventEmitter<void>();
+  @Output() endInnings = new EventEmitter<void>();
+  @Output() abandonMatch = new EventEmitter<string>();
 
   readonly showWicketModal = signal(false);
   readonly showBowlerModal = signal(false);
+  readonly showBatterModal = signal(false);
   readonly showCommentaryModal = signal(false);
+  readonly showEndInningsConfirm = signal(false);
+  readonly showAbandonConfirm = signal(false);
 
   selectedDismissalType: DismissalType = 'caught';
   selectedPlayerOutId: string = '';
   selectedFielderId: string = '';
   selectedNewBatterId: string = '';
+  selectedWicketExtraType: ExtraType = 'none';
+  selectedWicketRuns: number = 0;
+  batterRoleToChange: 'striker' | 'non-striker' = 'striker';
+  replacementBatterId: string = '';
+  abandonReason: string = '';
   customNote: string = '';
 
   readonly dismissalTypes: { label: string; value: DismissalType }[] = [
@@ -345,8 +577,14 @@ export class RunScoringButtonsComponent {
     { label: 'Stumped', value: 'stumped' },
     { label: 'Hit Wicket', value: 'hit-wicket' },
     { label: 'Retired Out', value: 'retired-out' },
+    { label: 'Retired Hurt', value: 'retired-hurt' },
     { label: 'Obstructing', value: 'obstructing-the-field' }
   ];
+
+  readonly wideRuns = [1, 2, 3, 4, 5, 6];
+  readonly noBallBatRuns = [0, 1, 2, 3, 4, 5, 6];
+  readonly byeRuns = [1, 2, 3, 4, 5, 6];
+  readonly penaltyRuns = [1, 2, 5];
 
   get currentInnings() {
     return this.match.innings[this.match.currentInningsNumber - 1];
@@ -362,16 +600,23 @@ export class RunScoringButtonsComponent {
 
   get bowlingSquadPlayers(): Player[] {
     const bowlingTeamId = this.currentInnings.bowlingTeamId;
-    return this.allPlayers.filter((p) => p.teamId === bowlingTeamId);
+    const xi =
+      bowlingTeamId === this.match.teamAId ? this.match.playingXI.teamA : this.match.playingXI.teamB;
+    return this.allPlayers.filter((p) => p.teamId === bowlingTeamId || xi.includes(p.id));
   }
 
   get availableBatters(): Player[] {
     const battingTeamId = this.currentInnings.battingTeamId;
+    const xi =
+      battingTeamId === this.match.teamAId ? this.match.playingXI.teamA : this.match.playingXI.teamB;
     const dismissedIds = this.currentInnings.fallOfWickets.map((f) => f.playerId);
     const battingNowIds = [this.match.currentStrikerId, this.match.currentNonStrikerId];
 
     return this.allPlayers.filter(
-      (p) => p.teamId === battingTeamId && !dismissedIds.includes(p.id) && !battingNowIds.includes(p.id)
+      (p) =>
+        (p.teamId === battingTeamId || xi.includes(p.id)) &&
+        !dismissedIds.includes(p.id) &&
+        !battingNowIds.includes(p.id)
     );
   }
 
@@ -395,12 +640,63 @@ export class RunScoringButtonsComponent {
     });
   }
 
+  scoreNoBall(batRuns: number): void {
+    this.ballRecorded.emit({
+      matchId: this.match.id,
+      runsBat: batRuns,
+      runsExtra: 1,
+      extraType: 'no-ball',
+      isBoundaryFour: batRuns === 4,
+      isBoundarySix: batRuns === 6
+    });
+  }
+
+  openRetiredModal(): void {
+    this.selectedPlayerOutId = this.match.currentStrikerId || '';
+    this.selectedDismissalType = 'retired-hurt';
+    this.selectedFielderId = '';
+    this.selectedNewBatterId = '';
+    this.selectedWicketExtraType = 'none';
+    this.selectedWicketRuns = 0;
+    this.showWicketModal.set(true);
+  }
+
   openWicketModal(): void {
     this.selectedPlayerOutId = this.match.currentStrikerId || '';
     this.selectedDismissalType = 'caught';
     this.selectedFielderId = '';
     this.selectedNewBatterId = '';
+    this.selectedWicketExtraType = 'none';
+    this.selectedWicketRuns = 0;
     this.showWicketModal.set(true);
+  }
+
+  openBatterModal(): void {
+    this.batterRoleToChange = 'striker';
+    this.replacementBatterId = '';
+    this.showBatterModal.set(true);
+  }
+
+  confirmChangeBatter(): void {
+    if (this.replacementBatterId) {
+      this.changeBatter.emit({
+        role: this.batterRoleToChange,
+        batterId: this.replacementBatterId
+      });
+      this.showBatterModal.set(false);
+    }
+  }
+
+  confirmEndInnings(): void {
+    this.showEndInningsConfirm.set(false);
+    this.endInnings.emit();
+  }
+
+  confirmAbandonMatch(): void {
+    const reason = this.abandonReason.trim() || 'Match abandoned / No result';
+    this.abandonReason = '';
+    this.showAbandonConfirm.set(false);
+    this.abandonMatch.emit(reason);
   }
 
   isFielderRequired(): boolean {
@@ -412,11 +708,32 @@ export class RunScoringButtonsComponent {
   }
 
   confirmWicket(): void {
+    const isRetired =
+      this.selectedDismissalType === 'retired-hurt' || this.selectedDismissalType === 'retired-out';
+    const extraType: ExtraType = isRetired ? 'none' : this.selectedWicketExtraType;
+    const rawRuns = isRetired ? 0 : Number(this.selectedWicketRuns || 0);
+
+    let runsBat = 0;
+    let runsExtra = 0;
+    if (extraType === 'wide') {
+      runsExtra = 1;
+      runsBat = rawRuns;
+    } else if (extraType === 'no-ball') {
+      runsExtra = 1;
+      runsBat = rawRuns;
+    } else if (extraType === 'bye' || extraType === 'leg-bye') {
+      runsExtra = rawRuns;
+    } else {
+      runsBat = rawRuns;
+    }
+
     this.ballRecorded.emit({
       matchId: this.match.id,
-      runsBat: 0,
-      runsExtra: 0,
-      extraType: 'none',
+      runsBat,
+      runsExtra,
+      extraType,
+      isBoundaryFour: runsBat === 4,
+      isBoundarySix: runsBat === 6,
       isWicket: true,
       wicket: {
         type: this.selectedDismissalType,

@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { Team } from '../../../core/models/team.model';
 import { IconComponent } from '../icon/icon.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
 
 @Component({
   selector: 'app-team-card',
@@ -16,7 +17,8 @@ import { AuthService } from '../../../core/services/auth.service';
         <div class="h-16 relative" [style.backgroundColor]="team.teamColor || '#16a34a'">
           <div class="absolute -bottom-6 left-5">
             <img
-              [src]="team.logoUrl || 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=150'"
+              [src]="team.logoUrl || avatar(team.shortName || team.name, team.teamColor)"
+              (error)="onImgError($event, team.shortName || team.name, team.teamColor)"
               alt="{{ team.name }} logo"
               class="w-14 h-14 rounded-2xl object-cover ring-4 ring-white shadow-md bg-white"
             />
@@ -107,5 +109,7 @@ export class TeamCardComponent {
   @Output() delete = new EventEmitter<string>();
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 }
 

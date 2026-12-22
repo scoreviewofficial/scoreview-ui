@@ -38,7 +38,7 @@ interface PermissionGroup {
       </div>
 
       <!-- Quick Role Templates Bar -->
-      <div class="bg-gradient-to-r from-slate-900 to-purple-950 text-white rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="bg-slate-900 bg-gradient-to-r from-slate-900 to-purple-950 text-white rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h3 class="font-black text-sm">Quick Cricket Role Templates</h3>
           <p class="text-xs text-slate-300 mt-0.5">One-click create standard roles with pre-configured permissions:</p>

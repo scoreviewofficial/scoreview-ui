@@ -8,6 +8,7 @@ import { ToastService } from '../../../shared/components/toast/toast-notificatio
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/avatar.util';
 
 @Component({
   selector: 'app-users-management',
@@ -54,7 +55,8 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
                 <td class="px-5 py-3.5">
                   <div class="flex items-center gap-3">
                     <img
-                      [src]="u.imageUrl || 'https://ui-avatars.com/api/?background=0f172a&color=fff&name=' + encodeName(u)"
+                      [src]="u.imageUrl || avatar((u.firstName || '') + ' ' + (u.lastName || ''), '#0f172a')"
+                      (error)="onImgError($event, (u.firstName || '') + ' ' + (u.lastName || ''), '#0f172a')"
                       class="w-9 h-9 rounded-full object-cover shrink-0"
                       alt=""
                     />
@@ -177,6 +179,8 @@ export class UsersManagementComponent implements OnInit {
   private readonly identityApi = inject(IdentityApiService);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   readonly users = signal<PersonalProfileDto[]>([]);
   readonly loading = signal(false);

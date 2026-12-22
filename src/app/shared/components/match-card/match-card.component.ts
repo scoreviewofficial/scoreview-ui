@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { Match } from '../../../core/models/match.model';
 import { IconComponent } from '../icon/icon.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
 
 @Component({
   selector: 'app-match-card',
@@ -42,7 +43,8 @@ import { AuthService } from '../../../core/services/auth.service';
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <img
-                [src]="match.teamALogoUrl || 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=100'"
+                [src]="match.teamALogoUrl || avatar(match.teamAShortName || match.teamAName)"
+                (error)="onImgError($event, match.teamAShortName || match.teamAName)"
                 alt="{{ match.teamAName }}"
                 class="w-10 h-10 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
               />
@@ -72,7 +74,8 @@ import { AuthService } from '../../../core/services/auth.service';
           <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <img
-                [src]="match.teamBLogoUrl || 'https://images.unsplash.com/photo-1531415074868-036b107e7752?auto=format&fit=crop&q=80&w=100'"
+                [src]="match.teamBLogoUrl || avatar(match.teamBShortName || match.teamBName)"
+                (error)="onImgError($event, match.teamBShortName || match.teamBName)"
                 alt="{{ match.teamBName }}"
                 class="w-10 h-10 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
               />
@@ -158,6 +161,8 @@ export class MatchCardComponent {
   @Output() delete = new EventEmitter<string>();
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   getStatusBadgeClass(): string {
     switch (this.match.status) {

@@ -2,13 +2,14 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Match } from '../../../core/models/match.model';
 import { IconComponent } from '../icon/icon.component';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
 
 @Component({
   selector: 'app-live-scoreboard',
   standalone: true,
   imports: [CommonModule, IconComponent],
   template: `
-    <div class="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white rounded-3xl p-4 sm:p-6 border border-slate-800 shadow-xl relative overflow-hidden">
+    <div class="bg-slate-950 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white rounded-3xl p-4 sm:p-6 border border-slate-800 shadow-xl relative overflow-hidden">
       <!-- Background subtle pitch accents -->
       <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-green-500/5 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -20,9 +21,50 @@ import { IconComponent } from '../icon/icon.component';
           <span class="text-slate-500">&bull;</span>
           <span class="truncate">{{ match.title }}</span>
         </div>
-        <span class="font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700/60 text-[10px] uppercase">
+        <span class="font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700/60 text-[10px] uppercase shrink-0">
           Innings {{ match.currentInningsNumber }}
         </span>
+      </div>
+
+      <!-- Teams Header: Avatars + Full Team Names -->
+      <div class="py-3 border-b border-slate-800/80 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <img
+            [src]="match.teamALogoUrl || avatar(match.teamAShortName || match.teamAName)"
+            (error)="onImgError($event, match.teamAShortName || match.teamAName)"
+            [alt]="match.teamAName"
+            class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover ring-2 ring-slate-700 shrink-0"
+          />
+          <div class="min-w-0">
+            <p class="text-sm sm:text-base font-black text-white truncate">{{ match.teamAName }}</p>
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              {{ match.teamAShortName }}
+              <span *ngIf="currentInnings.battingTeamId === match.teamAId" class="ml-1 text-green-400">&bull; Batting</span>
+              <span *ngIf="currentInnings.bowlingTeamId === match.teamAId" class="ml-1 text-amber-400">&bull; Bowling</span>
+            </p>
+          </div>
+        </div>
+
+        <span class="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-black text-slate-300 uppercase shrink-0">
+          VS
+        </span>
+
+        <div class="flex items-center justify-end gap-2.5 min-w-0 flex-1 text-right">
+          <div class="min-w-0">
+            <p class="text-sm sm:text-base font-black text-white truncate">{{ match.teamBName }}</p>
+            <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <span *ngIf="currentInnings.battingTeamId === match.teamBId" class="mr-1 text-green-400">Batting &bull;</span>
+              <span *ngIf="currentInnings.bowlingTeamId === match.teamBId" class="mr-1 text-amber-400">Bowling &bull;</span>
+              {{ match.teamBShortName }}
+            </p>
+          </div>
+          <img
+            [src]="match.teamBLogoUrl || avatar(match.teamBShortName || match.teamBName)"
+            (error)="onImgError($event, match.teamBShortName || match.teamBName)"
+            [alt]="match.teamBName"
+            class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover ring-2 ring-slate-700 shrink-0"
+          />
+        </div>
       </div>
 
       <!-- Main Scoreboard Hero Section -->
@@ -130,6 +172,8 @@ import { IconComponent } from '../icon/icon.component';
 })
 export class LiveScoreBoardComponent {
   @Input({ required: true }) match!: Match;
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   get currentInnings() {
     return this.match.innings[this.match.currentInningsNumber - 1];

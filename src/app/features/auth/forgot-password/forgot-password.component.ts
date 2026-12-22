@@ -12,7 +12,7 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
   standalone: true,
   imports: [CommonModule, RouterModule, FormsModule, IconComponent],
   template: `
-    <div class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4">
+    <div class="min-h-screen bg-slate-950 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4">
       <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-8 space-y-6">
         <div class="text-center space-y-2">
           <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">

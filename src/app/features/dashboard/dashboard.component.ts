@@ -26,7 +26,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     <div class="space-y-7 pb-12">
       <!-- Role-Aware Hero Banner -->
       <div
-        class="flex flex-col lg:flex-row lg:items-center justify-between gap-5 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden"
+        class="flex flex-col lg:flex-row lg:items-center justify-between gap-5 bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden"
         [ngClass]="{
           'bg-gradient-to-r from-slate-950 via-purple-950 to-slate-900 border border-purple-800/40': currentRole() === 'admin' || currentRole() === 'super_admin',
           'bg-gradient-to-r from-slate-950 via-amber-950 to-slate-900 border border-amber-700/40': currentRole() === 'captain',
@@ -59,7 +59,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         <div class="flex flex-wrap items-center gap-2 relative z-10">
           <!-- ADMIN Actions -->
           <ng-container *ngIf="authService.isSuperAdmin()">
-            <a routerLink="/matches/create" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all active:scale-95">
+            <a routerLink="/matches/create" class="px-4 py-2.5 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all active:scale-95">
               <app-icon name="plus" [size]="16"></app-icon> New Match
             </a>
             <a routerLink="/tournaments/create" class="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors">

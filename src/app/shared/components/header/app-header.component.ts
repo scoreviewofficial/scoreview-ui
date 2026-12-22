@@ -6,6 +6,7 @@ import { IconComponent } from '../icon/icon.component';
 import { StorageService } from '../../../core/services/storage.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
 
 @Component({
   selector: 'app-header',
@@ -126,7 +127,8 @@ import { AuthService } from '../../../core/services/auth.service';
             class="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-green-500/30 transition-all"
           >
             <img
-              [src]="currentUser()?.avatarUrl || 'https://ui-avatars.com/api/?background=16a34a&color=fff&name=User'"
+              [src]="currentUser()?.avatarUrl || avatar(currentUser()?.fullName || currentUser()?.email, '#16a34a')"
+              (error)="onImgError($event, currentUser()?.fullName || currentUser()?.email, '#16a34a')"
               alt="Profile"
               class="w-9 h-9 rounded-full object-cover ring-2 ring-slate-100"
             />
@@ -188,6 +190,8 @@ export class AppHeaderComponent {
   private readonly notifService = inject(NotificationService);
   readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   @Output() toggleMobileSidebar = new EventEmitter<void>();
 

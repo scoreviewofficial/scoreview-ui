@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, forkJoin, of, throwError } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { StorageService } from './storage.service';
 import { CricketMastersService } from './cricket-masters.service';
@@ -167,20 +167,20 @@ export class TournamentService {
         ball?.name?.toLowerCase().includes('tennis')
           ? 'Tennis'
           : ball?.name?.toLowerCase().includes('tape')
-          ? 'Tape Ball'
-          : ball?.name?.toLowerCase().includes('synth')
-          ? 'Synthetic'
-          : 'Leather',
+            ? 'Tape Ball'
+            : ball?.name?.toLowerCase().includes('synth')
+              ? 'Synthetic'
+              : 'Leather',
       pitchType:
         pitch?.name?.toLowerCase().includes('matting')
           ? 'Matting'
           : pitch?.name?.toLowerCase().includes('astro')
-          ? 'Astro Turf'
-          : pitch?.name?.toLowerCase().includes('cement')
-          ? 'Cement'
-          : pitch?.name?.toLowerCase().includes('clay')
-          ? 'Clay'
-          : 'Turf',
+            ? 'Astro Turf'
+            : pitch?.name?.toLowerCase().includes('cement')
+              ? 'Cement'
+              : pitch?.name?.toLowerCase().includes('clay')
+                ? 'Clay'
+                : 'Turf',
       entryFee: 0,
       rules: {
         oversPerInnings: matchType?.defaultOvers || 20,
@@ -313,15 +313,33 @@ export class TournamentService {
       organizerEmail?: string;
     }
   ): Observable<Tournament> {
+
     const defaultGuid = '00000000-0000-0000-0000-000000000000';
-    const groundId = payload.groundId || this.masters.grounds()[0]?.id || defaultGuid;
+
+    const groundId = payload.groundId;
     const categoryId =
       payload.tournamentCategoryId ||
-      this.masters.tournamentCategories()[0]?.id ||
-      defaultGuid;
-    const ballTypeId = payload.ballTypeId || this.masters.ballTypes()[0]?.id || defaultGuid;
-    const pitchTypeId = payload.pitchTypeId || this.masters.pitchTypes()[0]?.id || defaultGuid;
-    const matchTypeId = payload.matchTypeId || this.masters.matchTypes()[0]?.id || defaultGuid;
+      this.masters.tournamentCategories()[0]?.id;
+
+    const ballTypeId =
+      payload.ballTypeId ||
+      this.masters.ballTypes()[0]?.id;
+
+    const pitchTypeId =
+      payload.pitchTypeId ||
+      this.masters.pitchTypes()[0]?.id;
+
+    const matchTypeId =
+      payload.matchTypeId ||
+      this.masters.matchTypes()[0]?.id;
+
+    if (!groundId || groundId === defaultGuid) {
+      return throwError(() => new Error('Please select a valid Ground.'));
+    }
+
+    if (!categoryId || !ballTypeId || !pitchTypeId || !matchTypeId) {
+      return throwError(() => new Error('Please select all required tournament master values.'));
+    }
 
     const req = {
       name: payload.name || 'New Tournament',
@@ -333,29 +351,40 @@ export class TournamentService {
       organizerName: payload.organizerName || 'Organizer',
       organizerMobile: payload.organizerContact || '9876543210',
       organizerEmail: payload.organizerEmail || null,
+
       startDate: payload.startDate
         ? new Date(payload.startDate).toISOString()
         : new Date().toISOString(),
+
       endDate: payload.endDate
         ? new Date(payload.endDate).toISOString()
         : new Date(Date.now() + 7 * 86400000).toISOString(),
+
       tournamentCategoryId: categoryId,
       ballTypeId,
       pitchTypeId,
       matchTypeId,
     };
 
-    return this.http.post(API_ENDPOINTS.TOURNAMENTS.BASE, req, { responseType: 'text' }).pipe(
-      map((idText) => idText.replace(/"/g, '').trim()),
-      switchMap((id) => this.getTournamentById(id)),
-      map((t) => {
-        if (!t) throw new Error('Failed to load created tournament');
-        return t;
-      }),
-      tap((t) => {
-        this.storage.saveTournaments([t, ...this.tournaments().filter((x) => x.id !== t.id)]);
-      })
-    );
+    return this.http
+      .post(API_ENDPOINTS.TOURNAMENTS.BASE, req, { responseType: 'text' })
+      .pipe(
+        map((idText) => idText.replace(/"/g, '').trim()),
+        switchMap((id) => this.getTournamentById(id)),
+        map((t) => {
+          if (!t) {
+            throw new Error('Failed to load created tournament');
+          }
+
+          return t;
+        }),
+        tap((t) => {
+          this.storage.saveTournaments([
+            t,
+            ...this.tournaments().filter((x) => x.id !== t.id),
+          ]);
+        })
+      );
   }
 
   updateTournament(

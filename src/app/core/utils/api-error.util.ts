@@ -1,3 +1,5 @@
+import { API_BASE_URL } from '../constants/api-endpoints';
+
 /**
  * Extracts a human-readable error message from dotnet-starter-kit API responses.
  */
@@ -16,7 +18,7 @@ export function extractApiErrorMessage(err: unknown, fallback = 'Something went 
   };
 
   if (e?.status === 0) {
-    return 'Cannot connect to the backend API (https://localhost:5001). Make sure the server is running and the HTTPS certificate is trusted.';
+    return `Cannot connect to the backend API (${API_BASE_URL}). Make sure the server is running and accessible.`;
   }
 
   if (typeof e?.error === 'string' && e.error.trim()) {

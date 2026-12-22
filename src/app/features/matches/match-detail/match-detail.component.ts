@@ -9,6 +9,7 @@ import { Player } from '../../../core/models/player.model';
 import { ScorecardTableComponent } from '../../../shared/components/scorecard-table/scorecard-table.component';
 import { BallCommentaryComponent } from '../../../shared/components/ball-commentary/ball-commentary.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/avatar.util';
 
 @Component({
   selector: 'app-match-detail',
@@ -39,7 +40,8 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           <!-- Team A -->
           <div class="flex items-center gap-4">
             <img
-              [src]="match()!.teamALogoUrl || 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=150'"
+              [src]="match()!.teamALogoUrl || avatar(match()!.teamAShortName || match()!.teamAName)"
+              (error)="onImgError($event, match()!.teamAShortName || match()!.teamAName)"
               alt="{{ match()!.teamAName }}"
               class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-slate-100 shadow-sm shrink-0"
             />
@@ -66,7 +68,8 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
               </div>
             </div>
             <img
-              [src]="match()!.teamBLogoUrl || 'https://images.unsplash.com/photo-1531415074868-036b107e7752?auto=format&fit=crop&q=80&w=150'"
+              [src]="match()!.teamBLogoUrl || avatar(match()!.teamBShortName || match()!.teamBName)"
+              (error)="onImgError($event, match()!.teamBShortName || match()!.teamBName)"
               alt="{{ match()!.teamBName }}"
               class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover ring-2 ring-slate-100 shadow-sm shrink-0"
             />
@@ -90,7 +93,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           <a
             *ngIf="isSuperAdmin() && (match()!.status === 'Live' || match()!.status === 'Innings Break')"
             [routerLink]="['/matches', match()!.id, 'live-scoring']"
-            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs shadow-md shadow-green-600/30 transition-all flex items-center justify-center gap-2 shrink-0"
+            class="px-5 py-2.5 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs shadow-md shadow-green-600/30 transition-all flex items-center justify-center gap-2 shrink-0"
           >
             <app-icon name="cricketBat" [size]="16"></app-icon> Enter Live Scoring
           </a>
@@ -146,7 +149,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
             <div *ngFor="let p of teamAPlayers; let i = index" class="py-2.5 flex items-center justify-between text-xs">
               <div class="flex items-center gap-2.5">
                 <span class="w-5 text-slate-400 font-bold">{{ i + 1 }}</span>
-                <img [src]="p.photoUrl" class="w-7 h-7 rounded-full object-cover" />
+                <img
+                  [src]="p.photoUrl || avatar(p.fullName)"
+                  (error)="onImgError($event, p.fullName)"
+                  class="w-7 h-7 rounded-full object-cover"
+                  alt=""
+                />
                 <span class="font-extrabold text-slate-900">{{ p.fullName }}</span>
               </div>
               <span class="text-slate-400 font-medium">{{ p.role }}</span>
@@ -163,7 +171,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
             <div *ngFor="let p of teamBPlayers; let i = index" class="py-2.5 flex items-center justify-between text-xs">
               <div class="flex items-center gap-2.5">
                 <span class="w-5 text-slate-400 font-bold">{{ i + 1 }}</span>
-                <img [src]="p.photoUrl" class="w-7 h-7 rounded-full object-cover" />
+                <img
+                  [src]="p.photoUrl || avatar(p.fullName)"
+                  (error)="onImgError($event, p.fullName)"
+                  class="w-7 h-7 rounded-full object-cover"
+                  alt=""
+                />
                 <span class="font-extrabold text-slate-900">{{ p.fullName }}</span>
               </div>
               <span class="text-slate-400 font-medium">{{ p.role }}</span>
@@ -206,6 +219,8 @@ export class MatchDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   readonly match = signal<Match | null>(null);
   readonly activeTab = signal<'summary' | 'scorecard' | 'commentary' | 'playing-xi' | 'statistics'>('summary');

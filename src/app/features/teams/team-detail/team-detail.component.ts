@@ -16,6 +16,7 @@ import { MatchCardComponent } from '../../../shared/components/match-card/match-
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { ToastService } from '../../../shared/components/toast/toast-notification.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/avatar.util';
 
 @Component({
   selector: 'app-team-detail',
@@ -40,7 +41,8 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         <div class="px-6 pb-6 pt-0 relative flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div class="flex items-end gap-4 -mt-12 sm:-mt-14">
             <img
-              [src]="team()!.logoUrl || 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=200'"
+              [src]="team()!.logoUrl || avatar(team()!.shortName || team()!.name, team()!.teamColor)"
+              (error)="onImgError($event, team()!.shortName || team()!.name, team()!.teamColor)"
               alt="{{ team()!.name }} logo"
               class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover ring-4 ring-white shadow-xl bg-white"
             />
@@ -242,7 +244,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           <div class="max-h-60 overflow-y-auto divide-y divide-slate-100">
             <div *ngFor="let p of unassignedPlayers" class="py-2.5 flex items-center justify-between">
               <div class="flex items-center gap-2.5">
-                <img [src]="p.photoUrl" class="w-8 h-8 rounded-full object-cover" />
+                <img
+                  [src]="p.photoUrl || avatar(p.fullName)"
+                  (error)="onImgError($event, p.fullName)"
+                  class="w-8 h-8 rounded-full object-cover"
+                  alt=""
+                />
                 <div>
                   <p class="font-extrabold text-xs text-slate-900">{{ p.fullName }}</p>
                   <span class="text-[10px] text-slate-400">{{ p.role }} &bull; {{ p.city }}</span>
@@ -274,6 +281,8 @@ export class TeamDetailComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   readonly team = signal<Team | null>(null);
   readonly activeTab = signal<'overview' | 'players' | 'matches' | 'statistics' | 'tournaments'>('overview');

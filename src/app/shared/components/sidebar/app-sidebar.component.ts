@@ -6,6 +6,7 @@ import { StorageService } from '../../../core/services/storage.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PERMISSIONS } from '../../../core/constants/permissions';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
 
 interface NavItem {
   label: string;
@@ -33,7 +34,7 @@ interface NavItem {
       <!-- Brand Header -->
       <div class="flex items-center justify-between h-16 px-4 bg-slate-950/60 border-b border-slate-800/80">
         <a routerLink="/dashboard" class="flex items-center gap-3 overflow-hidden group">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-green-600 to-emerald-400 flex items-center justify-center text-white shadow-lg shadow-green-600/20 group-hover:scale-105 transition-transform shrink-0">
+          <div class="w-10 h-10 rounded-xl bg-green-600 bg-gradient-to-tr from-green-600 to-emerald-400 flex items-center justify-center text-white shadow-lg shadow-green-600/20 group-hover:scale-105 transition-transform shrink-0">
             <app-icon name="cricketBat" [size]="22"></app-icon>
           </div>
           <div class="flex flex-col whitespace-nowrap" *ngIf="!collapsed">
@@ -134,7 +135,7 @@ interface NavItem {
       <div class="p-3 border-t border-slate-800/80" *ngIf="!collapsed && canManageMatches()">
         <a
           routerLink="/matches/create"
-          class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold text-sm shadow-lg shadow-green-700/30 hover:from-green-500 hover:to-emerald-500 transition-all active:scale-[0.98]"
+          class="flex items-center justify-center gap-2 w-full py-2.5 px-3 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-600 text-white font-semibold text-sm shadow-lg shadow-green-700/30 hover:from-green-500 hover:to-emerald-500 transition-all active:scale-[0.98]"
         >
           <app-icon name="plus" [size]="18"></app-icon>
           <span>Start New Match</span>
@@ -145,7 +146,8 @@ interface NavItem {
       <div class="p-3 border-t border-slate-800/60 space-y-2">
         <a routerLink="/profile" (click)="closeMobile.emit()" class="flex items-center gap-3 w-full hover:bg-slate-800/50 p-1.5 rounded-xl transition-colors">
           <img
-            [src]="currentUser()?.avatarUrl || 'https://ui-avatars.com/api/?background=16a34a&color=fff&name=User'"
+            [src]="currentUser()?.avatarUrl || avatar(currentUser()?.fullName || currentUser()?.email, '#16a34a')"
+            (error)="onImgError($event, currentUser()?.fullName || currentUser()?.email, '#16a34a')"
             alt="Avatar"
             class="w-9 h-9 rounded-full object-cover ring-2 ring-green-500/50 shrink-0"
           />
@@ -182,6 +184,8 @@ export class AppSidebarComponent {
   private readonly storage = inject(StorageService);
   private readonly notifService = inject(NotificationService);
   readonly authService = inject(AuthService);
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   @Input() collapsed = false;
   @Input() mobileOpen = false;

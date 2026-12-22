@@ -12,7 +12,7 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
   standalone: true,
   imports: [CommonModule, RouterModule, FormsModule, IconComponent],
   template: `
-    <div class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4 py-8">
+    <div class="min-h-screen bg-slate-950 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4 py-8">
       <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-7 sm:p-9 space-y-6">
         <div class="text-center space-y-2">
           <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-green-600 to-emerald-400 flex items-center justify-center text-white shadow-lg shadow-green-600/30 mx-auto">
@@ -123,7 +123,7 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
           <button
             type="submit"
             [disabled]="loading() || !firstName || !lastName || !email || !userName || !password || password !== confirmPassword"
-            class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-green-600/30 transition-all active:scale-[0.98] disabled:opacity-50 mt-2"
+            class="w-full py-3.5 px-4 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-green-600/30 transition-all active:scale-[0.98] disabled:opacity-50 mt-2"
           >
             {{ loading() ? 'Creating Account...' : 'Create Account' }}
           </button>

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, forkJoin, of } from 'rxjs';
+import { Observable, forkJoin, of, throwError } from 'rxjs';
 import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { StorageService } from './storage.service';
 import { CricketMastersService } from './cricket-masters.service';
@@ -114,113 +114,163 @@ export class MatchService {
   }
 
   private shortOf(name?: string): string {
-    return (name || 'TM')
-      .split(/\s+/)
+    const clean = (name || '').trim();
+    if (!clean) return 'TM';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) {
+      return parts[0].toUpperCase().slice(0, 4);
+    }
+    return parts
       .map((w) => w[0])
       .join('')
       .toUpperCase()
       .slice(0, 4);
   }
 
+  private splitMatchNameTeams(matchName?: string): [string, string] {
+    const clean = (matchName || '').trim();
+    if (!clean) return ['', ''];
+    const parts = clean.split(/\s+vs\.?\s+/i);
+    if (parts.length >= 2) {
+      return [parts[0].trim(), parts[1].trim()];
+    }
+    return ['', ''];
+  }
+
   private mapMatch(dto: BackendMatchDto, scoreboard?: BackendScoreboardDto | null): Match {
-    const teamAShort = this.shortOf(dto.teamAName);
-    const teamBShort = this.shortOf(dto.teamBName);
+    const teams = this.storage.teams();
+    const tournaments = this.storage.tournaments();
+    const grounds = this.masters.grounds();
+
+    const teamARecord = teams.find((t) => t.id === dto.teamAId);
+    const teamBRecord = teams.find((t) => t.id === dto.teamBId);
+    const tournamentRecord = tournaments.find((t) => t.id === dto.tournamentId);
+    const groundRecord = grounds.find((g) => g.id === dto.groundId);
+
+    const [parsedTeamA, parsedTeamB] = this.splitMatchNameTeams(dto.matchName);
+
+    const teamAName =
+      dto.teamAName?.trim() ||
+      scoreboard?.teamAName?.trim() ||
+      teamARecord?.name?.trim() ||
+      parsedTeamA ||
+      'Team A';
+    const teamBName =
+      dto.teamBName?.trim() ||
+      scoreboard?.teamBName?.trim() ||
+      teamBRecord?.name?.trim() ||
+      parsedTeamB ||
+      'Team B';
+
+    const teamAShort = teamARecord?.shortName?.trim() || this.shortOf(teamAName);
+    const teamBShort = teamBRecord?.shortName?.trim() || this.shortOf(teamBName);
+
+    const tournamentName =
+      dto.tournamentName?.trim() ||
+      tournamentRecord?.name?.trim() ||
+      undefined;
+    const groundName =
+      dto.groundName?.trim() ||
+      groundRecord?.name?.trim() ||
+      '';
 
     const inningsData: [Match['innings'][0], Match['innings'][1]] =
       scoreboard?.innings && scoreboard.innings.length >= 2
         ? [
-            {
-              inningsNumber: 1,
-              battingTeamId: scoreboard.innings[0].battingTeamId || dto.teamAId,
-              battingTeamName: scoreboard.innings[0].battingTeamName || dto.teamAName,
-              bowlingTeamId: scoreboard.innings[0].bowlingTeamId || dto.teamBId,
-              bowlingTeamName: scoreboard.innings[0].bowlingTeamName || dto.teamBName,
-              totalRuns: scoreboard.innings[0].totalRuns || 0,
-              wickets: scoreboard.innings[0].totalWickets || 0,
-              overs: scoreboard.innings[0].totalOvers || 0,
-              legalBalls:
-                Math.floor(scoreboard.innings[0].totalOvers || 0) * 6 +
-                Math.round(((scoreboard.innings[0].totalOvers || 0) % 1) * 10),
-              extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, total: 0 },
-              isCompleted: !!scoreboard.innings[0].isCompleted,
-              battingScores: [],
-              bowlingScores: [],
-              fallOfWickets: [],
-              ballEvents: [],
-            },
-            {
-              inningsNumber: 2,
-              battingTeamId: scoreboard.innings[1].battingTeamId || dto.teamBId,
-              battingTeamName: scoreboard.innings[1].battingTeamName || dto.teamBName,
-              bowlingTeamId: scoreboard.innings[1].bowlingTeamId || dto.teamAId,
-              bowlingTeamName: scoreboard.innings[1].bowlingTeamName || dto.teamAName,
-              totalRuns: scoreboard.innings[1].totalRuns || 0,
-              wickets: scoreboard.innings[1].totalWickets || 0,
-              overs: scoreboard.innings[1].totalOvers || 0,
-              legalBalls:
-                Math.floor(scoreboard.innings[1].totalOvers || 0) * 6 +
-                Math.round(((scoreboard.innings[1].totalOvers || 0) % 1) * 10),
-              extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, total: 0 },
-              isCompleted: !!scoreboard.innings[1].isCompleted,
-              battingScores: [],
-              bowlingScores: [],
-              fallOfWickets: [],
-              ballEvents: [],
-            },
-          ]
+          {
+            inningsNumber: 1,
+            battingTeamId: scoreboard.innings[0].battingTeamId || dto.teamAId,
+            battingTeamName: scoreboard.innings[0].battingTeamName || teamAName,
+            bowlingTeamId: scoreboard.innings[0].bowlingTeamId || dto.teamBId,
+            bowlingTeamName: scoreboard.innings[0].bowlingTeamName || teamBName,
+            totalRuns: scoreboard.innings[0].totalRuns || 0,
+            wickets: scoreboard.innings[0].totalWickets || 0,
+            overs: scoreboard.innings[0].totalOvers || 0,
+            legalBalls:
+              Math.floor(scoreboard.innings[0].totalOvers || 0) * 6 +
+              Math.round(((scoreboard.innings[0].totalOvers || 0) % 1) * 10),
+            extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, total: 0 },
+            isCompleted: !!scoreboard.innings[0].isCompleted,
+            battingScores: [],
+            bowlingScores: [],
+            fallOfWickets: [],
+            ballEvents: [],
+          },
+          {
+            inningsNumber: 2,
+            battingTeamId: scoreboard.innings[1].battingTeamId || dto.teamBId,
+            battingTeamName: scoreboard.innings[1].battingTeamName || teamBName,
+            bowlingTeamId: scoreboard.innings[1].bowlingTeamId || dto.teamAId,
+            bowlingTeamName: scoreboard.innings[1].bowlingTeamName || teamAName,
+            totalRuns: scoreboard.innings[1].totalRuns || 0,
+            wickets: scoreboard.innings[1].totalWickets || 0,
+            overs: scoreboard.innings[1].totalOvers || 0,
+            legalBalls:
+              Math.floor(scoreboard.innings[1].totalOvers || 0) * 6 +
+              Math.round(((scoreboard.innings[1].totalOvers || 0) % 1) * 10),
+            extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, total: 0 },
+            isCompleted: !!scoreboard.innings[1].isCompleted,
+            battingScores: [],
+            bowlingScores: [],
+            fallOfWickets: [],
+            ballEvents: [],
+          },
+        ]
         : [
-            {
-              inningsNumber: 1,
-              battingTeamId: dto.teamAId,
-              battingTeamName: dto.teamAName,
-              bowlingTeamId: dto.teamBId,
-              bowlingTeamName: dto.teamBName,
-              totalRuns: 0,
-              wickets: 0,
-              overs: 0,
-              legalBalls: 0,
-              extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, total: 0 },
-              isCompleted: false,
-              battingScores: [],
-              bowlingScores: [],
-              fallOfWickets: [],
-              ballEvents: [],
-            },
-            {
-              inningsNumber: 2,
-              battingTeamId: dto.teamBId,
-              battingTeamName: dto.teamBName,
-              bowlingTeamId: dto.teamAId,
-              bowlingTeamName: dto.teamAName,
-              totalRuns: 0,
-              wickets: 0,
-              overs: 0,
-              legalBalls: 0,
-              extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, total: 0 },
-              isCompleted: false,
-              battingScores: [],
-              bowlingScores: [],
-              fallOfWickets: [],
-              ballEvents: [],
-            },
-          ];
+          {
+            inningsNumber: 1,
+            battingTeamId: dto.teamAId,
+            battingTeamName: teamAName,
+            bowlingTeamId: dto.teamBId,
+            bowlingTeamName: teamBName,
+            totalRuns: 0,
+            wickets: 0,
+            overs: 0,
+            legalBalls: 0,
+            extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, total: 0 },
+            isCompleted: false,
+            battingScores: [],
+            bowlingScores: [],
+            fallOfWickets: [],
+            ballEvents: [],
+          },
+          {
+            inningsNumber: 2,
+            battingTeamId: dto.teamBId,
+            battingTeamName: teamBName,
+            bowlingTeamId: dto.teamAId,
+            bowlingTeamName: teamAName,
+            totalRuns: 0,
+            wickets: 0,
+            overs: 0,
+            legalBalls: 0,
+            extras: { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0, total: 0 },
+            isCompleted: false,
+            battingScores: [],
+            bowlingScores: [],
+            fallOfWickets: [],
+            ballEvents: [],
+          },
+        ];
 
     return {
       id: dto.id,
-      title: dto.matchName || `${dto.teamAName} vs ${dto.teamBName}`,
+      title: dto.matchName || `${teamAName} vs ${teamBName}`,
       tournamentId: dto.tournamentId,
-      tournamentName: dto.tournamentName,
+      tournamentName,
       teamAId: dto.teamAId,
-      teamAName: dto.teamAName,
+      teamAName,
       teamAShortName: teamAShort,
+      teamALogoUrl: teamARecord?.logoUrl,
       teamBId: dto.teamBId,
-      teamBName: dto.teamBName,
+      teamBName,
       teamBShortName: teamBShort,
+      teamBLogoUrl: teamBRecord?.logoUrl,
       status: this.normalizeStatus(scoreboard?.matchStatus || dto.matchStatus),
       scheduledDate: dto.matchDate ? dto.matchDate.split('T')[0] : new Date().toISOString().split('T')[0],
       scheduledTime: dto.startTime || '09:00',
-      venue: dto.groundName || 'Cricket Ground',
-      groundName: dto.groundName || '',
+      venue: groundName || 'Cricket Ground',
+      groundName,
       format: dto.totalOvers <= 10 ? 'T10' : dto.totalOvers <= 20 ? 'T20' : dto.totalOvers <= 50 ? 'T50' : 'Custom',
       totalOvers: dto.totalOvers || 20,
       maxOversPerBowler: Math.max(1, Math.ceil((dto.totalOvers || 20) / 5)),

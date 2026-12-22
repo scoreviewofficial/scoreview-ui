@@ -17,6 +17,7 @@ import { TeamCardComponent } from '../../../shared/components/team-card/team-car
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { ToastService } from '../../../shared/components/toast/toast-notification.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { getAvatarDataUrl, getBannerDataUrl, applyAvatarFallback, applyBannerFallback } from '../../../shared/utils/avatar.util';
 
 @Component({
   selector: 'app-tournament-detail',
@@ -28,9 +29,10 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
       <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
         <div class="h-36 sm:h-48 relative bg-slate-900 overflow-hidden">
           <img
-            [src]="tournament()!.bannerUrl || 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=1200'"
+            [src]="tournament()!.bannerUrl || banner(tournament()!.name)"
+            (error)="onBannerError($event, tournament()!.name)"
             alt="{{ tournament()!.name }}"
-            class="w-full h-full object-cover opacity-60"
+            class="w-full h-full object-cover opacity-80"
           />
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/40 to-transparent"></div>
 
@@ -59,7 +61,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
             <div class="flex items-center gap-2 self-start sm:self-auto" *ngIf="isSuperAdmin()">
               <button
                 (click)="generateFixtures()"
-                class="px-4 py-2 rounded-xl bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs shadow-lg shadow-green-600/30 transition-all flex items-center gap-1.5"
+                class="px-4 py-2 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-500 hover:to-emerald-400 text-white font-extrabold text-xs shadow-lg shadow-green-600/30 transition-all flex items-center gap-1.5"
               >
                 <app-icon name="refresh" [size]="14"></app-icon> Generate Fixtures
               </button>
@@ -287,7 +289,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
               <div *ngFor="let item of leaderboards()!.mostRuns; let i = index" class="py-3 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                   <span class="font-extrabold text-sm text-slate-400 w-4">{{ i + 1 }}</span>
-                  <img [src]="item.photoUrl" class="w-9 h-9 rounded-full object-cover" />
+                  <img
+                    [src]="item.photoUrl || avatar(item.playerName)"
+                    (error)="onImgError($event, item.playerName)"
+                    class="w-9 h-9 rounded-full object-cover"
+                    alt=""
+                  />
                   <div>
                     <p class="font-extrabold text-xs text-slate-900">{{ item.playerName }}</p>
                     <span class="text-[10px] text-slate-400">{{ item.teamName }} &bull; {{ item.extraInfo }}</span>
@@ -309,7 +316,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
               <div *ngFor="let item of leaderboards()!.mostWickets; let i = index" class="py-3 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                   <span class="font-extrabold text-sm text-slate-400 w-4">{{ i + 1 }}</span>
-                  <img [src]="item.photoUrl" class="w-9 h-9 rounded-full object-cover" />
+                  <img
+                    [src]="item.photoUrl || avatar(item.playerName)"
+                    (error)="onImgError($event, item.playerName)"
+                    class="w-9 h-9 rounded-full object-cover"
+                    alt=""
+                  />
                   <div>
                     <p class="font-extrabold text-xs text-slate-900">{{ item.playerName }}</p>
                     <span class="text-[10px] text-slate-400">{{ item.teamName }} &bull; {{ item.extraInfo }}</span>
@@ -388,6 +400,10 @@ export class TournamentDetailComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly avatar = getAvatarDataUrl;
+  readonly banner = getBannerDataUrl;
+  readonly onImgError = applyAvatarFallback;
+  readonly onBannerError = applyBannerFallback;
 
   readonly tournament = signal<Tournament | null>(null);
   readonly leaderboards = signal<TournamentLeaderboards | null>(null);

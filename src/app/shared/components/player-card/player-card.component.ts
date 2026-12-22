@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { Player } from '../../../core/models/player.model';
 import { IconComponent } from '../icon/icon.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
 
 @Component({
   selector: 'app-player-card',
@@ -16,7 +17,8 @@ import { AuthService } from '../../../core/services/auth.service';
           <!-- Player Avatar with Jersey # badge -->
           <div class="relative shrink-0">
             <img
-              [src]="player.photoUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200'"
+              [src]="player.photoUrl || avatar(player.fullName)"
+              (error)="onImgError($event, player.fullName)"
               alt="{{ player.fullName }}"
               class="w-14 h-14 rounded-2xl object-cover ring-2 ring-slate-100 shadow-xs"
             />
@@ -115,6 +117,8 @@ export class PlayerCardComponent {
   @Output() delete = new EventEmitter<string>();
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   getRoleBadgeClass(role: string): string {
     switch (role) {

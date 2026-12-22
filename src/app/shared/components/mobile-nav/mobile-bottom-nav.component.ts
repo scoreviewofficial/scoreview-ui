@@ -38,7 +38,7 @@ import { AuthService } from '../../../core/services/auth.service';
         <div class="flex-1 flex justify-center -mt-5">
           <a
             [routerLink]="centerLink()"
-            class="w-13 h-13 rounded-full bg-gradient-to-tr from-green-600 to-emerald-500 text-white flex flex-col items-center justify-center shadow-lg shadow-green-600/40 ring-4 ring-white active:scale-95 transition-all"
+            class="w-13 h-13 rounded-full bg-green-600 bg-gradient-to-tr from-green-600 to-emerald-500 text-white flex flex-col items-center justify-center shadow-lg shadow-green-600/40 ring-4 ring-white active:scale-95 transition-all"
             [title]="centerLabel()"
           >
             <app-icon [name]="centerIcon()" [size]="22"></app-icon>

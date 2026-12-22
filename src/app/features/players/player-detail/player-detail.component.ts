@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { Player } from '../../../core/models/player.model';
 import { Match } from '../../../core/models/match.model';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/avatar.util';
 
 @Component({
   selector: 'app-player-detail',
@@ -31,7 +32,8 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           <div class="flex items-end gap-4 -mt-12 sm:-mt-14">
             <div class="relative">
               <img
-                [src]="player()!.photoUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250'"
+                [src]="player()!.photoUrl || avatar(player()!.fullName)"
+                (error)="onImgError($event, player()!.fullName)"
                 alt="{{ player()!.fullName }}"
                 class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl object-cover ring-4 ring-white shadow-xl bg-white"
               />
@@ -282,6 +284,8 @@ export class PlayerDetailComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   readonly player = signal<Player | null>(null);
   readonly activeTab = signal<'profile' | 'batting' | 'bowling' | 'fielding' | 'history'>('profile');

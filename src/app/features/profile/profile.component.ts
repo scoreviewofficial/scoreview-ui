@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../shared/components/toast/toast-notification.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../shared/utils/avatar.util';
 
 @Component({
   selector: 'app-profile',
@@ -20,7 +21,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         <!-- Avatar Header -->
         <div class="flex items-center gap-4 pb-6 border-b border-slate-100">
           <img
-            [src]="avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250'"
+            [src]="avatarUrl || avatar(fullName || email)"
+            (error)="onImgError($event, fullName || email)"
             alt="Profile Avatar"
             class="w-20 h-20 rounded-3xl object-cover ring-4 ring-green-500/20 shadow-md"
           />
@@ -105,6 +107,8 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 export class ProfileComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   fullName = '';
   email = '';

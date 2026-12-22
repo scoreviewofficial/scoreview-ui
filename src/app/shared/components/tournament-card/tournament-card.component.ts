@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { Tournament, TournamentStatus } from '../../../core/models/tournament.model';
 import { IconComponent } from '../icon/icon.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { getBannerDataUrl, applyBannerFallback } from '../../utils/avatar.util';
 
 @Component({
   selector: 'app-tournament-card',
@@ -15,9 +16,10 @@ import { AuthService } from '../../../core/services/auth.service';
         <!-- Tournament Banner -->
         <div class="h-28 relative bg-slate-800 overflow-hidden">
           <img
-            [src]="tournament.bannerUrl || 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=600'"
+            [src]="tournament.bannerUrl || banner(tournament.name)"
+            (error)="onBannerError($event, tournament.name)"
             alt="{{ tournament.name }}"
-            class="w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-500"
+            class="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-500"
           />
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-900/40 to-transparent"></div>
 
@@ -105,6 +107,8 @@ export class TournamentCardComponent {
   @Output() delete = new EventEmitter<string>();
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly banner = getBannerDataUrl;
+  readonly onBannerError = applyBannerFallback;
 
   getStatusBadgeClass(status: TournamentStatus): string {
     switch (status) {

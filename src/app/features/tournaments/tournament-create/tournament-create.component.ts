@@ -14,6 +14,7 @@ import {
 import { Team } from '../../../core/models/team.model';
 import { ToastService } from '../../../shared/components/toast/toast-notification.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { CricketMastersService } from '../../../core/services/cricket-masters.service';
 
 @Component({
   selector: 'app-tournament-create',
@@ -142,42 +143,68 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 
         <!-- Venue & Ground Details -->
         <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="mapPin" [size]="16" class="text-green-600"></app-icon> Venue & Host City
+          <h3
+            class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+            <app-icon name="mapPin" [size]="16" class="text-green-600"></app-icon>
+            Venue & Host City
           </h3>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+
+            <!-- Ground Master Dropdown -->
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Venue / Grounds *</label>
-              <input
-                type="text"
-                [(ngModel)]="venue"
-                name="venue"
+              <label
+                class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Venue / Grounds *
+              </label>
+
+              <select
+                [(ngModel)]="groundId"
+                name="groundId"
                 required
-                placeholder="e.g. Wankhede Stadium"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
+                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer">
+
+                <option value="">Select Ground</option>
+
+                <option
+                  *ngFor="let ground of availableGrounds"
+                  [value]="ground.id">
+                  {{ ground.name }}
+                </option>
+
+              </select>
             </div>
+
+            <!-- City -->
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">City *</label>
+              <label
+                class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                City *
+              </label>
+
               <input
                 type="text"
                 [(ngModel)]="city"
                 name="city"
                 required
-                placeholder="e.g. Mumbai"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
+                placeholder="e.g. Chennai"
+                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium" />
             </div>
+
+            <!-- Entry Fee -->
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Entry Fee (₹)</label>
+              <label
+                class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Entry Fee (₹)
+              </label>
+
               <input
                 type="number"
                 [(ngModel)]="entryFee"
                 name="entryFee"
+                min="0"
                 placeholder="0"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
+                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium" />
             </div>
           </div>
         </div>
@@ -287,7 +314,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           </a>
           <button
             type="submit"
-            [disabled]="loading() || !name || !venue || !city"
+            [disabled]="loading() || !name.trim() || !groundId || !city.trim()"
             class="px-6 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-green-600/25 transition-all disabled:opacity-50"
           >
             {{ loading() ? 'Saving...' : (isEditMode() ? 'Update Tournament' : 'Create Tournament') }}
@@ -297,66 +324,139 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
     </div>
   `
 })
+
 export class TournamentCreateComponent implements OnInit {
   private readonly tournamentService = inject(TournamentService);
   private readonly teamService = inject(TeamService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly masters = inject(CricketMastersService);
 
   readonly isEditMode = signal(false);
   readonly loading = signal(false);
+
   tourId: string | null = null;
 
+  // Tournament Details
   name = '';
   format: TournamentFormat = 'League + Knockout';
   status: TournamentStatus = 'Upcoming';
+
   startDate = new Date().toISOString().split('T')[0];
-  endDate = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  endDate = new Date(Date.now() + 30 * 86400000)
+    .toISOString()
+    .split('T')[0];
+
   organizerName = '';
   organizerContact = '';
   bannerUrl = '';
+
+  // Venue & City
+  groundId = '';
   venue = '';
+
   city = '';
   entryFee = 0;
+
+  // Tournament Rules
   oversPerInnings = 20;
   maxOversPerBowler = 4;
+
+  // Existing frontend values
   ballType: BallType = 'Leather';
   pitchType: PitchType = 'Turf';
+
   participatingTeamIds: string[] = [];
 
+  // Ground Master Dropdown
+  availableGrounds: {
+    id: string;
+    name: string;
+    city?: string;
+  }[] = [];
+
+  // Team List
   availableTeams: Team[] = [];
 
   ngOnInit(): void {
     this.availableTeams = this.teamService.teams();
+
     this.tourId = this.route.snapshot.paramMap.get('id');
 
-    if (this.tourId) {
-      this.isEditMode.set(true);
-      this.tournamentService.getTournamentById(this.tourId).subscribe((t) => {
-        if (t) {
-          this.name = t.name;
-          this.format = t.format;
-          this.status = t.status;
-          this.startDate = t.startDate;
-          this.endDate = t.endDate;
-          this.organizerName = t.organizerName;
-          this.organizerContact = t.organizerContact || '';
-          this.bannerUrl = t.bannerUrl || '';
-          this.venue = t.venue;
-          this.city = t.city;
-          this.entryFee = t.entryFee || 0;
-          this.oversPerInnings = t.rules.oversPerInnings;
-          this.maxOversPerBowler = t.rules.maxOversPerBowler;
-          this.ballType = t.ballType;
-          this.pitchType = t.pitchType;
-          this.participatingTeamIds = [...t.participatingTeamIds];
+    // Load Cricket Master data
+    this.masters.loadAll().subscribe({
+      next: () => {
+        // Populate Ground dropdown
+        this.availableGrounds = this.masters
+          .grounds()
+          .filter((ground) => ground.isActive)
+          .map((ground) => ({
+            id: ground.id,
+            name: ground.name,
+            city: ground.city,
+          }));
+
+        console.log('Available Grounds:', this.availableGrounds);
+
+        // Edit Tournament
+        if (this.tourId) {
+          this.isEditMode.set(true);
+
+          this.tournamentService
+            .getTournamentById(this.tourId)
+            .subscribe({
+              next: (t) => {
+                if (t) {
+                  this.name = t.name;
+                  this.format = t.format;
+                  this.status = t.status;
+
+                  this.startDate = t.startDate;
+                  this.endDate = t.endDate;
+
+                  this.organizerName = t.organizerName;
+                  this.organizerContact = t.organizerContact || '';
+
+                  this.bannerUrl = t.bannerUrl || '';
+
+                  this.venue = t.venue;
+                  this.city = t.city;
+                  this.entryFee = t.entryFee || 0;
+
+                  this.oversPerInnings = t.rules.oversPerInnings;
+                  this.maxOversPerBowler = t.rules.maxOversPerBowler;
+
+                  this.ballType = t.ballType;
+                  this.pitchType = t.pitchType;
+
+                  this.participatingTeamIds = [
+                    ...t.participatingTeamIds,
+                  ];
+
+                  // Select existing Ground
+                  const selectedGround = this.availableGrounds.find(
+                    (ground) => ground.name === t.venue
+                  );
+
+                  this.groundId = selectedGround?.id || '';
+                }
+              },
+              error: (error) => {
+                console.error('Failed to load tournament:', error);
+              },
+            });
+        } else {
+          // Auto select first 4 teams for convenience
+          this.participatingTeamIds = this.availableTeams
+            .slice(0, 4)
+            .map((t) => t.id);
         }
-      });
-    } else {
-      // Auto select first 4 teams for convenience
-      this.participatingTeamIds = this.availableTeams.slice(0, 4).map((t) => t.id);
-    }
+      },
+      error: (error) => {
+        console.error('Failed to load cricket masters:', error);
+      },
+    });
   }
 
   onOversChange(overs: number): void {
@@ -369,30 +469,48 @@ export class TournamentCreateComponent implements OnInit {
 
   toggleTeam(teamId: string): void {
     if (this.participatingTeamIds.includes(teamId)) {
-      this.participatingTeamIds = this.participatingTeamIds.filter((id) => id !== teamId);
+      this.participatingTeamIds =
+        this.participatingTeamIds.filter((id) => id !== teamId);
     } else {
       this.participatingTeamIds.push(teamId);
     }
   }
 
   onSubmit(): void {
-    if (!this.name || !this.venue || !this.city) return;
+    if (!this.name || !this.groundId || !this.city) {
+      this.toast.show(
+        'Please enter tournament name, select ground, and enter city.',
+        'error'
+      );
+      return;
+    }
 
     this.loading.set(true);
-    const payload: Partial<Tournament> = {
+
+    const payload: Partial<Tournament> & {
+      groundId?: string;
+    } = {
       name: this.name,
       format: this.format,
       status: this.status,
       startDate: this.startDate,
       endDate: this.endDate,
+
       organizerName: this.organizerName,
       organizerContact: this.organizerContact,
+
       bannerUrl: this.bannerUrl,
+
+      // Selected Ground Master ID
+      groundId: this.groundId,
+
       venue: this.venue,
       city: this.city,
       entryFee: this.entryFee,
+
       ballType: this.ballType,
       pitchType: this.pitchType,
+
       rules: {
         oversPerInnings: Number(this.oversPerInnings),
         maxOversPerBowler: Number(this.maxOversPerBowler),
@@ -402,35 +520,62 @@ export class TournamentCreateComponent implements OnInit {
         pointsForTie: 1,
         pointsForNoResult: 1,
         pointsForLoss: 0,
-        powerplayOvers: Math.round(Number(this.oversPerInnings) * 0.3)
+        powerplayOvers: Math.round(
+          Number(this.oversPerInnings) * 0.3
+        )
       },
+
       participatingTeamIds: this.participatingTeamIds
     };
 
     if (this.isEditMode() && this.tourId) {
-      this.tournamentService.updateTournament(this.tourId, payload).subscribe({
-        next: (t) => {
-          this.loading.set(false);
-          this.toast.show(`Tournament "${t.name}" updated!`, 'success');
-          this.router.navigate(['/tournaments', t.id]);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.toast.show('Failed to update tournament.', 'error');
-        }
-      });
+      this.tournamentService
+        .updateTournament(this.tourId, payload)
+        .subscribe({
+          next: (t) => {
+            this.loading.set(false);
+
+            this.toast.show(
+              `Tournament "${t.name}" updated!`,
+              'success'
+            );
+
+            this.router.navigate(['/tournaments', t.id]);
+          },
+          error: () => {
+            this.loading.set(false);
+
+            this.toast.show(
+              'Failed to update tournament.',
+              'error'
+            );
+          }
+        });
     } else {
-      this.tournamentService.createTournament(payload).subscribe({
-        next: (t) => {
-          this.loading.set(false);
-          this.toast.show(`Tournament "${t.name}" created!`, 'success');
-          this.router.navigate(['/tournaments', t.id]);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.toast.show('Failed to create tournament.', 'error');
-        }
-      });
+      this.tournamentService
+        .createTournament(payload)
+        .subscribe({
+          next: (t) => {
+            this.loading.set(false);
+
+            this.toast.show(
+              `Tournament "${t.name}" created!`,
+              'success'
+            );
+
+            this.router.navigate(['/tournaments', t.id]);
+          },
+          error: (error) => {
+            this.loading.set(false);
+
+            this.toast.show(
+              error?.error?.message ||
+              error?.message ||
+              'Failed to create tournament.',
+              'error'
+            );
+          }
+        });
     }
   }
 }

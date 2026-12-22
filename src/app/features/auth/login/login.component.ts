@@ -12,7 +12,7 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
   standalone: true,
   imports: [CommonModule, RouterModule, FormsModule, IconComponent],
   template: `
-    <div class="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4 sm:p-6">
+    <div class="min-h-screen bg-slate-950 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4 sm:p-6">
       <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-7 sm:p-10 space-y-7">
         <!-- Brand Header -->
         <div class="text-center space-y-2.5">
@@ -101,7 +101,7 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
           <button
             type="submit"
             [disabled]="loading() || !identifier.trim() || !password"
-            class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-green-600/30 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            class="w-full py-3.5 px-4 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-green-600/30 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             <span
               *ngIf="loading()"
