@@ -897,6 +897,10 @@ export class MatchLiveScoringComponent implements OnInit {
           this.toast.show('FOUR! Pierced the gap!', 'success');
         }
 
+        if (updatedMatch.status === 'Completed' || updatedMatch.status === 'Innings Break' || updatedMatch.status === 'Abandoned') {
+          this.showNextBowlerModal.set(false);
+        }
+
         const overJustFinished =
           isLegalDelivered &&
           updatedInn.legalBalls % 6 === 0 &&

@@ -139,11 +139,38 @@ export class TokenService {
    * Accessor methods
    */
   getAccessToken(): string | null {
-    return this.accessToken();
+    const inMem = this.accessToken();
+    if (inMem) return inMem;
+    if (this.isBrowser) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+        if (stored) {
+          this.accessToken.set(stored);
+          this.claims.set(this.decodeToken(stored));
+          return stored;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return null;
   }
 
   getRefreshToken(): string | null {
-    return this.refreshTokenValue();
+    const inMem = this.refreshTokenValue();
+    if (inMem) return inMem;
+    if (this.isBrowser) {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN);
+        if (stored) {
+          this.refreshTokenValue.set(stored);
+          return stored;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return null;
   }
 
   getRefreshTokenExpiry(): string | null {

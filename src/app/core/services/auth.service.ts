@@ -32,10 +32,10 @@ export class AuthService {
 
   readonly isAuthenticated = computed(() => {
     const token = this.tokenService.getAccessToken();
-    const user = this.currentUser();
-    if (!token || !user) return false;
-    // Allow refresh if access token is expired as long as refresh token exists
-    return !this.tokenService.isTokenExpired(token) || !!this.tokenService.getRefreshToken();
+    const refreshToken = this.tokenService.getRefreshToken();
+    if (!token) return false;
+    // Allow staying signed in if access token is expired as long as refresh token exists
+    return !this.tokenService.isTokenExpired(token) || !!refreshToken;
   });
 
   /**

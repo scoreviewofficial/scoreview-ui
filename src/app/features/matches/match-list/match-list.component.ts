@@ -1,5 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit, signal, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { MatchService } from '../../../core/services/match.service';
 import { TournamentService } from '../../../core/services/tournament.service';
@@ -100,6 +100,7 @@ export class MatchListComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly platformId = inject(PLATFORM_ID);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
 
@@ -118,8 +119,22 @@ export class MatchListComponent implements OnInit {
     return this.tournamentService.tournaments().map((t) => ({ label: t.name, value: t.id }));
   }
 
+  private getMatchDateTime(m: Match): number {
+    const dateStr = m.scheduledDate || '9999-12-31';
+    const timeStr = m.scheduledTime || '23:59:59';
+    const ts = Date.parse(`${dateStr}T${timeStr}`);
+    return Number.isNaN(ts) ? Date.parse(dateStr) || Number.MAX_SAFE_INTEGER : ts;
+  }
+
+  private getMatchRank(m: Match): number {
+    if (m.status === 'Live' || m.status === 'Innings Break') return 0;
+    if (m.status === 'Upcoming') return 1;
+    if (m.status === 'Completed') return 2;
+    return 3; // Abandoned
+  }
+
   get filteredMatches(): Match[] {
-    return this.matchService.matches().filter((m) => {
+    const list = this.matchService.matches().filter((m) => {
       const matchSearch =
         !this.searchQuery ||
         m.title.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
@@ -141,6 +156,17 @@ export class MatchListComponent implements OnInit {
 
       return matchSearch && matchStatus && matchTour;
     });
+
+    return list.sort((a, b) => {
+      const ra = this.getMatchRank(a);
+      const rb = this.getMatchRank(b);
+      if (ra !== rb) return ra - rb;
+      // Completed/Abandoned: newest first; Live/Upcoming: earliest date/time first
+      if (ra >= 2) {
+        return this.getMatchDateTime(b) - this.getMatchDateTime(a);
+      }
+      return this.getMatchDateTime(a) - this.getMatchDateTime(b);
+    });
   }
 
   getCount(status: 'All' | 'Live' | 'Upcoming' | 'Completed'): number {
@@ -155,6 +181,11 @@ export class MatchListComponent implements OnInit {
     const statusParam = this.route.snapshot.queryParamMap.get('status');
     if (statusParam && ['Live', 'Upcoming', 'Completed'].includes(statusParam)) {
       this.selectedStatus.set(statusParam as any);
+    }
+
+    // Only call authenticated backend APIs in the browser (never during SSR/prerender)
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
     }
 
     // Load supporting data directly so /matches works cleanly without visiting /dashboard first

@@ -285,7 +285,7 @@ export class MatchService {
           },
         ];
 
-        return {
+        const mappedMatch: Match = {
           id: dto.id,
           title: dto.matchName || `${teamAName} vs ${teamBName}`,
           tournamentId: dto.tournamentId,
@@ -486,6 +486,74 @@ export class MatchService {
             : this.storage.matches().find((x) => x.id === dto.id)?.result,
           createdAt: dto.matchDate || new Date().toISOString(),
         };
+
+        return this.deriveEffectiveMatch(mappedMatch);
+  }
+
+  private deriveEffectiveMatch(match: Match): Match {
+    if (match.status === 'Abandoned' || match.status === 'Completed') {
+      return match;
+    }
+
+    const inn1 = match.innings[0];
+    const inn2 = match.innings[1];
+    const inn2Started =
+      match.currentInningsNumber === 2 ||
+      inn2.totalRuns > 0 ||
+      inn2.wickets > 0 ||
+      inn2.legalBalls > 0 ||
+      inn2.ballEvents.length > 0;
+
+    if (!inn2Started || inn1.totalRuns <= 0) {
+      return match;
+    }
+
+    const target = inn2.target || inn1.totalRuns + 1;
+    const maxBalls = (match.totalOvers || 20) * 6;
+    const targetReached = inn2.totalRuns >= target;
+    const inn2Finished = inn2.wickets >= 10 || inn2.legalBalls >= maxBalls;
+
+    if (!targetReached && !inn2Finished) {
+      return match;
+    }
+
+    const updatedInn2 = { ...inn2, isCompleted: true, target };
+    let result = match.result;
+    if (!result?.margin) {
+      if (targetReached) {
+        const wktsLeft = Math.max(0, 10 - inn2.wickets);
+        result = {
+          winnerId: inn2.battingTeamId,
+          winnerName: inn2.battingTeamName,
+          margin: `${inn2.battingTeamName} won by ${wktsLeft} wicket${wktsLeft === 1 ? '' : 's'}`,
+          summary: `${inn2.battingTeamName} chased down ${target} in ${inn2.overs} overs.`,
+          completedAt: result?.completedAt || new Date().toISOString(),
+        };
+      } else if (inn2.totalRuns === target - 1) {
+        result = {
+          isTie: true,
+          margin: 'Match Tied',
+          summary: `Match tied at ${inn2.totalRuns} runs.`,
+          completedAt: result?.completedAt || new Date().toISOString(),
+        };
+      } else {
+        const runDiff = target - 1 - inn2.totalRuns;
+        result = {
+          winnerId: inn2.bowlingTeamId,
+          winnerName: inn2.bowlingTeamName,
+          margin: `${inn2.bowlingTeamName} won by ${runDiff} run${runDiff === 1 ? '' : 's'}`,
+          summary: `${inn2.bowlingTeamName} defended their total by ${runDiff} runs.`,
+          completedAt: result?.completedAt || new Date().toISOString(),
+        };
+      }
+    }
+
+    return {
+      ...match,
+      status: 'Completed',
+      innings: [inn1, updatedInn2],
+      result,
+    };
   }
 
   getMatches(filter?: {
@@ -501,11 +569,37 @@ export class MatchService {
         keyword: filter?.search || undefined,
       })
       .pipe(
-        map((res) => {
-          let result = (res.data || []).map((dto) => this.mapMatch(dto));
+        switchMap((res) => {
+          const dtos = res.data || [];
+          if (dtos.length === 0) return of([] as Match[]);
+
+          const needScoreboard = dtos.filter((d) => {
+            const st = this.normalizeStatus(d.matchStatus);
+            return st === 'Live' || st === 'Innings Break' || st === 'Completed';
+          });
+
+          if (needScoreboard.length === 0) {
+            return of(dtos.map((dto) => this.mapMatch(dto)));
+          }
+
+          const sbCalls = needScoreboard.reduce((acc, d) => {
+            acc[d.id] = this.http
+              .get<BackendScoreboardDto>(API_ENDPOINTS.LIVE_SCORE.SCOREBOARD(d.id))
+              .pipe(catchError(() => of(null)));
+            return acc;
+          }, {} as Record<string, Observable<BackendScoreboardDto | null>>);
+
+          return forkJoin(sbCalls).pipe(
+            map((scoreboards) =>
+              dtos.map((dto) => this.mapMatch(dto, scoreboards[dto.id] ?? null))
+            )
+          );
+        }),
+        map((result) => {
+          let filtered = result;
           if (filter?.search) {
             const s = filter.search.toLowerCase();
-            result = result.filter(
+            filtered = filtered.filter(
               (m) =>
                 m.title.toLowerCase().includes(s) ||
                 m.teamAName.toLowerCase().includes(s) ||
@@ -514,15 +608,15 @@ export class MatchService {
             );
           }
           if (filter?.tournamentId) {
-            result = result.filter((m) => m.tournamentId === filter.tournamentId);
+            filtered = filtered.filter((m) => m.tournamentId === filter.tournamentId);
           }
           if (filter?.teamId) {
-            result = result.filter((m) => m.teamAId === filter.teamId || m.teamBId === filter.teamId);
+            filtered = filtered.filter((m) => m.teamAId === filter.teamId || m.teamBId === filter.teamId);
           }
           if (filter?.status) {
-            result = result.filter((m) => m.status === filter.status);
+            filtered = filtered.filter((m) => m.status === filter.status);
           }
-          return result;
+          return filtered;
         }),
         tap((list) => this.storage.saveMatches(list))
       );

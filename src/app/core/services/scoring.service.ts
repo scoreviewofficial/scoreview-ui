@@ -487,6 +487,11 @@ export class ScoringService {
     allMatches[matchIndex] = match;
     this.storage.saveMatches(allMatches);
 
+    // If this ball ended the innings or completed the match, persist the new status to the backend
+    if (match.status === 'Innings Break' || match.status === 'Completed') {
+      this.syncMatchStatusToBackend(match);
+    }
+
     const lastEvent = currentInnings.ballEvents[0];
     const apiPayload = {
       matchId: payload.matchId,
@@ -671,6 +676,7 @@ export class ScoringService {
     }
 
     this.storage.saveMatches(allMatches);
+    this.syncMatchStatusToBackend(match);
     return of(match);
   }
 
@@ -723,6 +729,7 @@ export class ScoringService {
 
     allMatches[matchIndex] = match;
     this.storage.saveMatches(allMatches);
+    this.syncMatchStatusToBackend(match);
     return of(match);
   }
 
@@ -840,7 +847,36 @@ export class ScoringService {
 
     allMatches[matchIndex] = match;
     this.storage.saveMatches(allMatches);
+    this.syncMatchStatusToBackend(match);
     return of(match);
+  }
+
+  private syncMatchStatusToBackend(match: Match): void {
+    this.http
+      .get<Record<string, unknown>>(API_ENDPOINTS.MATCHES.BY_ID(match.id))
+      .pipe(catchError(() => of(null)))
+      .subscribe((existing) => {
+        if (!existing) return;
+        const req = {
+          id: match.id,
+          tournamentId: existing['tournamentId'] ?? match.tournamentId,
+          tournamentGroupId: existing['tournamentGroupId'] ?? null,
+          tournamentRoundId: existing['tournamentRoundId'] ?? null,
+          groundId: existing['groundId'],
+          teamAId: existing['teamAId'] ?? match.teamAId,
+          teamBId: existing['teamBId'] ?? match.teamBId,
+          matchName: existing['matchName'] ?? match.title,
+          matchNumber: existing['matchNumber'] ?? 1,
+          matchDate: existing['matchDate'] ?? new Date().toISOString(),
+          startTime: existing['startTime'] ?? match.scheduledTime,
+          totalOvers: match.totalOvers ?? existing['totalOvers'],
+          matchStatus: match.status,
+        };
+        this.http
+          .put(API_ENDPOINTS.MATCHES.BY_ID(match.id), req, { responseType: 'text' })
+          .pipe(catchError(() => of('')))
+          .subscribe();
+      });
   }
 
   private updateTournamentAndTeamRecords(match: Match): void {

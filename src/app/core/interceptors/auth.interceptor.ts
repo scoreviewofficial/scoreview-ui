@@ -1,7 +1,8 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { inject, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
-import { BehaviorSubject, catchError, filter, switchMap, take, throwError } from 'rxjs';
+import { BehaviorSubject, catchError, filter, finalize, switchMap, take, throwError } from 'rxjs';
 import { TokenService } from '../services/token.service';
 import { StorageService } from '../services/storage.service';
 import { API_ENDPOINTS, DEFAULT_TENANT } from '../constants/api-endpoints';
@@ -13,6 +14,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const tokenService = inject(TokenService);
   const storage = inject(StorageService);
   const router = inject(Router);
+  const platformId = inject(PLATFORM_ID);
+  const isBrowser = isPlatformBrowser(platformId);
 
   const isApiRequest =
     req.url.startsWith(API_ENDPOINTS.BASE_URL) ||
@@ -42,6 +45,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     req.url.endsWith('/api/users/forgot-password') ||
     req.url.endsWith('/api/users/reset-password');
 
+  // Avoid firing authenticated API calls during SSR/prerender where localStorage doesn't exist
   const token = tokenService.getAccessToken();
   if (token && !isAuthEndpoint && !headers.has('Authorization')) {
     headers = headers.set('Authorization', `Bearer ${token}`);
@@ -52,6 +56,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(clonedReq).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 401 && !isAuthEndpoint) {
+        // Never clear session or redirect during SSR/prerender
+        if (!isBrowser) {
+          return throwError(() => error);
+        }
+
         const refreshToken = tokenService.getRefreshToken();
         if (!refreshToken) {
           tokenService.clearTokens();
@@ -66,22 +75,24 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
           return tokenService.refreshToken().pipe(
             switchMap((newTokenResponse) => {
-              isRefreshing = false;
               refreshTokenSubject.next(newTokenResponse.token);
               const retryReq = req.clone({
                 headers: req.headers
                   .set('tenant', DEFAULT_TENANT)
+                  .set('accept', 'application/json')
                   .set('Authorization', `Bearer ${newTokenResponse.token}`)
               });
               return next(retryReq);
             }),
             catchError((refreshErr) => {
-              isRefreshing = false;
               refreshTokenSubject.next(null);
               tokenService.clearTokens();
               storage.saveUser(null);
               router.navigate(['/login']);
               return throwError(() => refreshErr);
+            }),
+            finalize(() => {
+              isRefreshing = false;
             })
           );
         }
@@ -94,6 +105,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             const retryReq = req.clone({
               headers: req.headers
                 .set('tenant', DEFAULT_TENANT)
+                .set('accept', 'application/json')
                 .set('Authorization', `Bearer ${newToken}`)
             });
             return next(retryReq);

@@ -16,13 +16,24 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
       <!-- Header: Match Title & Innings Indicator -->
       <div class="flex items-center justify-between pb-3 border-b border-slate-800/80 text-xs text-slate-400">
         <div class="flex items-center gap-2 truncate">
-          <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
-          <span class="font-bold text-white uppercase tracking-wider text-[11px]">{{ match.status }}</span>
+          <span *ngIf="match.status === 'Live'" class="w-2 h-2 rounded-full bg-red-500 animate-ping shrink-0"></span>
+          <span *ngIf="match.status === 'Completed'" class="w-2 h-2 rounded-full bg-green-400 shrink-0"></span>
+          <span *ngIf="match.status === 'Innings Break'" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span
+            class="font-bold uppercase tracking-wider text-[11px]"
+            [ngClass]="{
+              'text-red-400': match.status === 'Live',
+              'text-green-400': match.status === 'Completed',
+              'text-amber-400': match.status === 'Innings Break',
+              'text-blue-400': match.status === 'Upcoming',
+              'text-slate-300': match.status === 'Abandoned'
+            }"
+          >{{ match.status }}</span>
           <span class="text-slate-500">&bull;</span>
           <span class="truncate">{{ match.title }}</span>
         </div>
         <span class="font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700/60 text-[10px] uppercase shrink-0">
-          Innings {{ match.currentInningsNumber }}
+          {{ match.status === 'Completed' ? 'Final' : (match.status === 'Abandoned' ? 'No Result' : 'Innings ' + match.currentInningsNumber) }}
         </span>
       </div>
 
@@ -39,8 +50,8 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
             <p class="text-sm sm:text-base font-black text-white truncate">{{ match.teamAName }}</p>
             <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
               {{ match.teamAShortName }}
-              <span *ngIf="currentInnings.battingTeamId === match.teamAId" class="ml-1 text-green-400">&bull; Batting</span>
-              <span *ngIf="currentInnings.bowlingTeamId === match.teamAId" class="ml-1 text-amber-400">&bull; Bowling</span>
+              <span *ngIf="match.status === 'Live' && currentInnings.battingTeamId === match.teamAId" class="ml-1 text-green-400">&bull; Batting</span>
+              <span *ngIf="match.status === 'Live' && currentInnings.bowlingTeamId === match.teamAId" class="ml-1 text-amber-400">&bull; Bowling</span>
             </p>
           </div>
         </div>
@@ -53,8 +64,8 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
           <div class="min-w-0">
             <p class="text-sm sm:text-base font-black text-white truncate">{{ match.teamBName }}</p>
             <p class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              <span *ngIf="currentInnings.battingTeamId === match.teamBId" class="mr-1 text-green-400">Batting &bull;</span>
-              <span *ngIf="currentInnings.bowlingTeamId === match.teamBId" class="mr-1 text-amber-400">Bowling &bull;</span>
+              <span *ngIf="match.status === 'Live' && currentInnings.battingTeamId === match.teamBId" class="mr-1 text-green-400">Batting &bull;</span>
+              <span *ngIf="match.status === 'Live' && currentInnings.bowlingTeamId === match.teamBId" class="mr-1 text-amber-400">Bowling &bull;</span>
               {{ match.teamBShortName }}
             </p>
           </div>
@@ -75,7 +86,8 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
             <span class="text-xs font-bold text-green-400 uppercase tracking-wider">
               {{ currentInnings.battingTeamName }}
             </span>
-            <span class="text-[10px] px-1.5 py-0.2 rounded bg-green-500/20 text-green-300 font-bold">Batting</span>
+            <span *ngIf="match.status === 'Live'" class="text-[10px] px-1.5 py-0.2 rounded bg-green-500/20 text-green-300 font-bold">Batting</span>
+            <span *ngIf="match.status === 'Completed'" class="text-[10px] px-1.5 py-0.2 rounded bg-slate-700 text-slate-200 font-bold">Final</span>
           </div>
 
           <div class="flex items-baseline gap-3">
@@ -197,6 +209,16 @@ export class LiveScoreBoardComponent {
   }
 
   get matchEquation(): string {
+    if (this.match.status === 'Completed') {
+      return this.match.result?.margin || this.match.result?.summary || 'Match Completed';
+    }
+    if (this.match.status === 'Abandoned') {
+      return this.match.result?.summary || 'Match Abandoned / No Result';
+    }
+    if (this.match.status === 'Innings Break') {
+      const target = this.match.innings[1]?.target || this.match.innings[0].totalRuns + 1;
+      return `Innings Break • Target: ${target} runs`;
+    }
     if (this.match.currentInningsNumber === 2) {
       const inn2 = this.currentInnings;
       const target = inn2.target || (this.match.innings[0].totalRuns + 1);
@@ -206,7 +228,7 @@ export class LiveScoreBoardComponent {
       if (runsNeeded <= 0) return `${inn2.battingTeamName} has won the match!`;
       return `${inn2.battingTeamName} needs ${runsNeeded} runs in ${ballsRemaining} balls to win`;
     }
-    return `1st Innings in progress &bull; Projected: ${Math.round(parseFloat(this.currentRunRate) * this.match.totalOvers)}`;
+    return `1st Innings in progress • Projected: ${Math.round(parseFloat(this.currentRunRate) * this.match.totalOvers)}`;
   }
 
   get strikerStats() {
