@@ -66,11 +66,13 @@ export class ScoringService {
     const matchIndex = allMatches.findIndex((m) => m.id === payload.matchId);
     if (matchIndex === -1) throw new Error('Match not found');
 
+    // Clone match (keeping each ball's own 1-level snapshot intact for multi-ball undo)
     const match = JSON.parse(JSON.stringify(allMatches[matchIndex])) as Match;
     const inningsIndex = match.currentInningsNumber - 1;
     const currentInnings = match.innings[inningsIndex];
 
-    // Snapshot state for undo before applying mutation
+    // Snapshot state WITHOUT nested stateSnapshots to prevent exponential O(2^N) memory growth
+    // that previously froze the browser and blocked API calls after ~2 overs.
     const stateSnapshot = JSON.stringify({
       currentInningsNumber: match.currentInningsNumber,
       currentStrikerId: match.currentStrikerId,
@@ -78,7 +80,10 @@ export class ScoringService {
       currentBowlerId: match.currentBowlerId,
       status: match.status,
       result: match.result,
-      innings: match.innings
+      innings: match.innings.map((inn) => ({
+        ...inn,
+        ballEvents: inn.ballEvents.map(({ stateSnapshot: _s, ...b }) => b),
+      })),
     });
 
     const isLegalBall =

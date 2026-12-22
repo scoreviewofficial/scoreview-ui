@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { Tournament, TournamentStatus } from '../../../core/models/tournament.model';
+import { Match } from '../../../core/models/match.model';
 import { IconComponent } from '../icon/icon.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { getBannerDataUrl, applyBannerFallback } from '../../utils/avatar.util';
@@ -63,6 +64,27 @@ import { getBannerDataUrl, applyBannerFallback } from '../../utils/avatar.util';
             </div>
           </div>
 
+          <!-- Next / Live Match Strip -->
+          <div
+            *ngIf="nextMatch"
+            class="mt-3 px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2"
+            [ngClass]="nextMatch.status === 'Live' || nextMatch.status === 'Innings Break'
+              ? 'bg-red-50 border-red-200 text-red-800'
+              : 'bg-green-50 border-green-200 text-green-900'"
+          >
+            <div class="min-w-0">
+              <span class="block text-[10px] font-black uppercase tracking-wider">
+                {{ nextMatch.status === 'Live' || nextMatch.status === 'Innings Break' ? 'Live Now' : 'Next Match' }}
+              </span>
+              <span class="font-extrabold truncate block">
+                {{ nextMatch.teamAName }} vs {{ nextMatch.teamBName }}
+              </span>
+            </div>
+            <span class="text-[11px] font-bold shrink-0">
+              {{ nextMatch.scheduledDate }}
+            </span>
+          </div>
+
           <div class="mt-3 flex items-center justify-between text-xs text-slate-500">
             <span class="flex items-center gap-1">
               <app-icon name="calendar" [size]="14" class="text-slate-400"></app-icon>
@@ -104,6 +126,7 @@ export class TournamentCardComponent {
   private readonly authService = inject(AuthService);
 
   @Input({ required: true }) tournament!: Tournament;
+  @Input() nextMatch?: Match;
   @Output() delete = new EventEmitter<string>();
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;

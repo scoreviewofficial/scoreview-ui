@@ -150,7 +150,7 @@ export class LoginComponent {
           this.loading.set(false);
           const roleLabel = this.authService.currentRoleLabel();
           this.toast.show(`Welcome, ${user.fullName}! (${roleLabel})`, 'success');
-          this.router.navigate(['/dashboard']);
+          this.router.navigate(['/matches']);
         },
         error: (err) => {
           this.loading.set(false);

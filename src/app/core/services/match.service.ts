@@ -28,6 +28,34 @@ export interface BackendMatchDto {
   isActive: boolean;
 }
 
+export interface BackendLivePlayerStatsDto {
+  id?: string;
+  matchId?: string;
+  tournamentId?: string;
+  teamId?: string;
+  playerId: string;
+  playerName: string;
+  runsScored: number;
+  ballsFaced: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number;
+  isOut: boolean;
+  dismissalType?: string | null;
+  dismissedByBowlerId?: string | null;
+  oversBowled: number;
+  legalBallsBowled: number;
+  maidenOvers: number;
+  runsConceded: number;
+  wicketsTaken: number;
+  economyRate: number;
+  wides: number;
+  noBalls: number;
+  catches?: number;
+  runOuts?: number;
+  stumpings?: number;
+}
+
 export interface BackendScoreboardDto {
   matchId: string;
   tournamentId: string;
@@ -59,6 +87,9 @@ export interface BackendScoreboardDto {
   extrasTotal: number;
   lastBallSummary?: string | null;
   recentBalls: string[];
+  striker?: BackendLivePlayerStatsDto | null;
+  nonStriker?: BackendLivePlayerStatsDto | null;
+  currentBowler?: BackendLivePlayerStatsDto | null;
   innings: {
     inningsNumber?: number;
     battingTeamId?: string;
@@ -68,6 +99,7 @@ export interface BackendScoreboardDto {
     totalRuns?: number;
     totalWickets?: number;
     totalOvers?: number;
+    extras?: number;
     isCompleted?: boolean;
   }[];
   latestCommentary: string[];
@@ -253,38 +285,207 @@ export class MatchService {
           },
         ];
 
-    return {
-      id: dto.id,
-      title: dto.matchName || `${teamAName} vs ${teamBName}`,
-      tournamentId: dto.tournamentId,
-      tournamentName,
-      teamAId: dto.teamAId,
-      teamAName,
-      teamAShortName: teamAShort,
-      teamALogoUrl: teamARecord?.logoUrl,
-      teamBId: dto.teamBId,
-      teamBName,
-      teamBShortName: teamBShort,
-      teamBLogoUrl: teamBRecord?.logoUrl,
-      status: this.normalizeStatus(scoreboard?.matchStatus || dto.matchStatus),
-      scheduledDate: dto.matchDate ? dto.matchDate.split('T')[0] : new Date().toISOString().split('T')[0],
-      scheduledTime: dto.startTime || '09:00',
-      venue: groundName || 'Cricket Ground',
-      groundName,
-      format: dto.totalOvers <= 10 ? 'T10' : dto.totalOvers <= 20 ? 'T20' : dto.totalOvers <= 50 ? 'T50' : 'Custom',
-      totalOvers: dto.totalOvers || 20,
-      maxOversPerBowler: Math.max(1, Math.ceil((dto.totalOvers || 20) / 5)),
-      ballType: 'Leather',
-      pitchType: 'Turf',
-      officials: { scorer: 'Official Scorer' },
-      playingXI: { teamA: [], teamB: [] },
-      currentInningsNumber: (scoreboard?.currentInningsNumber || 1) as 1 | 2,
-      innings: inningsData,
-      result: scoreboard?.resultSummary
-        ? { summary: scoreboard.resultSummary }
-        : undefined,
-      createdAt: dto.matchDate || new Date().toISOString(),
-    };
+        return {
+          id: dto.id,
+          title: dto.matchName || `${teamAName} vs ${teamBName}`,
+          tournamentId: dto.tournamentId,
+          tournamentName,
+          teamAId: dto.teamAId,
+          teamAName,
+          teamAShortName: teamAShort,
+          teamALogoUrl: teamARecord?.logoUrl,
+          teamBId: dto.teamBId,
+          teamBName,
+          teamBShortName: teamBShort,
+          teamBLogoUrl: teamBRecord?.logoUrl,
+          status: (() => {
+            const backendStatus = this.normalizeStatus(scoreboard?.matchStatus || dto.matchStatus);
+            const cached = this.storage.matches().find((x) => x.id === dto.id);
+            if (backendStatus === 'Upcoming' && cached && cached.status !== 'Upcoming') {
+              return cached.status;
+            }
+            return backendStatus;
+          })(),
+          scheduledDate: dto.matchDate ? dto.matchDate.split('T')[0] : new Date().toISOString().split('T')[0],
+          scheduledTime: dto.startTime || '09:00',
+          venue: groundName || 'Cricket Ground',
+          groundName,
+          format: dto.totalOvers <= 10 ? 'T10' : dto.totalOvers <= 20 ? 'T20' : dto.totalOvers <= 50 ? 'T50' : 'Custom',
+          totalOvers: dto.totalOvers || 20,
+          maxOversPerBowler: Math.max(1, Math.ceil((dto.totalOvers || 20) / 5)),
+          ballType: 'Leather',
+          pitchType: 'Turf',
+          officials: { scorer: 'Official Scorer' },
+          playingXI: { teamA: [], teamB: [] },
+          currentInningsNumber: (() => {
+            const cached = this.storage.matches().find((x) => x.id === dto.id);
+            return (scoreboard?.currentInningsNumber || cached?.currentInningsNumber || 1) as 1 | 2;
+          })(),
+          innings: (() => {
+            const cached = this.storage.matches().find((x) => x.id === dto.id);
+            const activeInnIdx = ((scoreboard?.currentInningsNumber || cached?.currentInningsNumber || 1) - 1) as 0 | 1;
+            const backendHasBalls =
+              (scoreboard?.totalRuns || 0) > 0 ||
+              (scoreboard?.currentOvers || 0) > 0 ||
+              (scoreboard?.innings?.[0]?.totalRuns || 0) > 0 ||
+              (scoreboard?.innings?.[0]?.totalOvers || 0) > 0 ||
+              (scoreboard?.innings?.[1]?.totalRuns || 0) > 0;
+            const cachedHasBalls =
+              !!cached && (cached.innings[0].ballEvents.length > 0 || cached.innings[1].ballEvents.length > 0);
+
+            const baseInnings: [Match['innings'][0], Match['innings'][1]] =
+              !backendHasBalls && cachedHasBalls && cached
+                ? [cached.innings[0], cached.innings[1]]
+                : [
+                    {
+                      ...inningsData[0],
+                      extras: cached?.innings[0].extras || inningsData[0].extras,
+                      battingScores: cached?.innings[0].battingScores || [],
+                      bowlingScores: cached?.innings[0].bowlingScores || [],
+                      fallOfWickets: cached?.innings[0].fallOfWickets || [],
+                      ballEvents: cached?.innings[0].ballEvents || [],
+                    },
+                    {
+                      ...inningsData[1],
+                      extras: cached?.innings[1].extras || inningsData[1].extras,
+                      battingScores: cached?.innings[1].battingScores || [],
+                      bowlingScores: cached?.innings[1].bowlingScores || [],
+                      fallOfWickets: cached?.innings[1].fallOfWickets || [],
+                      ballEvents: cached?.innings[1].ballEvents || [],
+                      target: inningsData[1].target ?? scoreboard?.targetRuns ?? cached?.innings[1].target,
+                    },
+                  ];
+
+            // Overlay authoritative live scoreboard totals & current players onto the active innings
+            if (scoreboard) {
+              const inn = { ...baseInnings[activeInnIdx] };
+              const innOvers = scoreboard.currentOvers ?? inn.overs;
+              const innBalls =
+                Math.floor(innOvers) * 6 + Math.round((innOvers % 1) * 10);
+
+              inn.battingTeamId = scoreboard.battingTeamId || inn.battingTeamId;
+              inn.battingTeamName = scoreboard.battingTeamName || inn.battingTeamName;
+              inn.bowlingTeamId = scoreboard.bowlingTeamId || inn.bowlingTeamId;
+              inn.bowlingTeamName = scoreboard.bowlingTeamName || inn.bowlingTeamName;
+              if (backendHasBalls) {
+                inn.totalRuns = scoreboard.totalRuns ?? inn.totalRuns;
+                inn.wickets = scoreboard.totalWickets ?? inn.wickets;
+                inn.overs = innOvers;
+                inn.legalBalls = innBalls;
+                inn.extras = {
+                  ...inn.extras,
+                  total: scoreboard.extrasTotal ?? inn.extras.total,
+                };
+              }
+              if (scoreboard.targetRuns != null) {
+                inn.target = scoreboard.targetRuns;
+              }
+
+              // Merge live striker / nonStriker stats
+              const battingList = [...inn.battingScores];
+              const upsertBatter = (p: BackendLivePlayerStatsDto | null | undefined, isStriker: boolean) => {
+                if (!p?.playerId) return;
+                const mapped = {
+                  playerId: p.playerId,
+                  playerName: p.playerName || 'Batter',
+                  runs: p.runsScored || 0,
+                  balls: p.ballsFaced || 0,
+                  fours: p.fours || 0,
+                  sixes: p.sixes || 0,
+                  strikeRate: p.strikeRate || 0,
+                  isOut: !!p.isOut,
+                  isCurrentlyBatting: !p.isOut,
+                  isStriker,
+                  dismissal: p.dismissalType || undefined,
+                  order: battingList.length + 1,
+                };
+                const existingIdx = battingList.findIndex((b) => b.playerId === p.playerId);
+                if (existingIdx >= 0) {
+                  battingList[existingIdx] = { ...battingList[existingIdx], ...mapped, order: battingList[existingIdx].order };
+                } else {
+                  battingList.push(mapped);
+                }
+              };
+              upsertBatter(scoreboard.striker, true);
+              upsertBatter(scoreboard.nonStriker, false);
+              inn.battingScores = battingList;
+
+              // Merge live currentBowler stats
+              const bowlingList = [...inn.bowlingScores];
+              if (scoreboard.currentBowler?.playerId) {
+                const bo = scoreboard.currentBowler;
+                const mappedBowler = {
+                  playerId: bo.playerId,
+                  playerName: bo.playerName || 'Bowler',
+                  overs: bo.oversBowled || 0,
+                  balls: bo.legalBallsBowled || 0,
+                  maidens: bo.maidenOvers || 0,
+                  runs: bo.runsConceded || 0,
+                  wickets: bo.wicketsTaken || 0,
+                  economy: bo.economyRate || 0,
+                  wides: bo.wides || 0,
+                  noBalls: bo.noBalls || 0,
+                  dots: 0,
+                  isCurrentlyBowling: true,
+                };
+                const boIdx = bowlingList.findIndex((b) => b.playerId === bo.playerId);
+                if (boIdx >= 0) {
+                  bowlingList[boIdx] = { ...bowlingList[boIdx], ...mappedBowler };
+                } else {
+                  bowlingList.push(mappedBowler);
+                }
+                bowlingList.forEach((b) => (b.isCurrentlyBowling = b.playerId === bo.playerId));
+              }
+              inn.bowlingScores = bowlingList;
+
+              // Populate recentBalls for the "This Over" display when local ballEvents are empty
+              if (inn.ballEvents.length === 0 && Array.isArray(scoreboard.recentBalls) && scoreboard.recentBalls.length > 0) {
+                const currentOverNum = Math.floor(inn.legalBalls / 6);
+                inn.ballEvents = scoreboard.recentBalls.slice(-6).map((label, idx) => ({
+                  id: `sb_${dto.id}_${idx}`,
+                  matchId: dto.id,
+                  inningsNumber: (activeInnIdx + 1) as 1 | 2,
+                  overNumber: currentOverNum,
+                  ballInOver: idx + 1,
+                  strikerId: scoreboard.striker?.playerId || '',
+                  strikerName: scoreboard.striker?.playerName || '',
+                  nonStrikerId: scoreboard.nonStriker?.playerId || '',
+                  nonStrikerName: scoreboard.nonStriker?.playerName || '',
+                  bowlerId: scoreboard.currentBowler?.playerId || '',
+                  bowlerName: scoreboard.currentBowler?.playerName || '',
+                  runsBat: Number(label) || 0,
+                  runsExtra: 0,
+                  extraType: 'none' as const,
+                  isLegalBall: !String(label).toLowerCase().includes('w') && !String(label).toLowerCase().includes('nb'),
+                  isBoundaryFour: label === '4',
+                  isBoundarySix: label === '6',
+                  isWicket: String(label).toUpperCase() === 'W',
+                  commentary: scoreboard.latestCommentary?.[idx] || `${label}`,
+                  displayBall: String(label),
+                  timestamp: new Date().toISOString(),
+                })).reverse();
+              }
+
+              baseInnings[activeInnIdx] = inn;
+            }
+
+            return baseInnings;
+          })(),
+          toss: this.storage.matches().find((x) => x.id === dto.id)?.toss,
+          currentStrikerId:
+            scoreboard?.striker?.playerId ||
+            this.storage.matches().find((x) => x.id === dto.id)?.currentStrikerId,
+          currentNonStrikerId:
+            scoreboard?.nonStriker?.playerId ||
+            this.storage.matches().find((x) => x.id === dto.id)?.currentNonStrikerId,
+          currentBowlerId:
+            scoreboard?.currentBowler?.playerId ||
+            this.storage.matches().find((x) => x.id === dto.id)?.currentBowlerId,
+          result: scoreboard?.resultSummary
+            ? { summary: scoreboard.resultSummary }
+            : this.storage.matches().find((x) => x.id === dto.id)?.result,
+          createdAt: dto.matchDate || new Date().toISOString(),
+        };
   }
 
   getMatches(filter?: {
@@ -359,6 +560,14 @@ export class MatchService {
         };
         return match;
       }),
+      tap((match) => {
+        if (!match) return;
+        const current = this.matches();
+        const exists = current.some((m) => m.id === match.id);
+        this.storage.saveMatches(
+          exists ? current.map((m) => (m.id === match.id ? match : m)) : [match, ...current]
+        );
+      }),
       catchError(() => of(this.matches().find((m) => m.id === id)))
     );
   }
@@ -408,6 +617,22 @@ export class MatchService {
   }
 
   updateMatch(id: string, updates: Partial<Match>): Observable<Match> {
+    // Save live scoring fields locally first so they are never wiped by backend re-fetch
+    const cachedMatches = this.matches();
+    const cachedIdx = cachedMatches.findIndex((m) => m.id === id);
+    if (cachedIdx !== -1) {
+      const mergedLocal: Match = {
+        ...cachedMatches[cachedIdx],
+        ...updates,
+        currentStrikerId: updates.currentStrikerId ?? cachedMatches[cachedIdx].currentStrikerId,
+        currentNonStrikerId: updates.currentNonStrikerId ?? cachedMatches[cachedIdx].currentNonStrikerId,
+        currentBowlerId: updates.currentBowlerId ?? cachedMatches[cachedIdx].currentBowlerId,
+      };
+      const next = [...cachedMatches];
+      next[cachedIdx] = mergedLocal;
+      this.storage.saveMatches(next);
+    }
+
     return this.http.get<BackendMatchDto>(API_ENDPOINTS.MATCHES.BY_ID(id)).pipe(
       switchMap((existing) => {
         const req = {
@@ -427,12 +652,25 @@ export class MatchService {
           totalOvers: updates.totalOvers ?? existing.totalOvers,
           matchStatus: updates.status ?? existing.matchStatus,
         };
-        return this.http.put(API_ENDPOINTS.MATCHES.BY_ID(id), req, { responseType: 'text' });
+        return this.http
+          .put(API_ENDPOINTS.MATCHES.BY_ID(id), req, { responseType: 'text' })
+          .pipe(catchError(() => of('')));
       }),
       switchMap(() => this.getMatchById(id)),
       map((m) => {
-        if (!m) throw new Error('Match not found');
-        return m;
+        if (!m) {
+          const fallback = this.matches().find((x) => x.id === id);
+          if (fallback) return fallback;
+          throw new Error('Match not found');
+        }
+        return {
+          ...m,
+          status: updates.status ?? m.status,
+          currentStrikerId: updates.currentStrikerId ?? m.currentStrikerId,
+          currentNonStrikerId: updates.currentNonStrikerId ?? m.currentNonStrikerId,
+          currentBowlerId: updates.currentBowlerId ?? m.currentBowlerId,
+          toss: updates.toss ?? m.toss,
+        };
       }),
       tap((updated) => {
         this.storage.saveMatches(this.matches().map((m) => (m.id === id ? updated : m)));

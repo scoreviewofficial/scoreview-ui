@@ -1,8 +1,11 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, ActivatedRoute } from '@angular/router';
+import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { MatchService } from '../../../core/services/match.service';
 import { TournamentService } from '../../../core/services/tournament.service';
+import { TeamService } from '../../../core/services/team.service';
+import { PlayerService } from '../../../core/services/player.service';
+import { CricketMastersService } from '../../../core/services/cricket-masters.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { Match, MatchStatus } from '../../../core/models/match.model';
 import { MatchCardComponent } from '../../../shared/components/match-card/match-card.component';
@@ -91,8 +94,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 export class MatchListComponent implements OnInit {
   private readonly matchService = inject(MatchService);
   private readonly tournamentService = inject(TournamentService);
+  private readonly teamService = inject(TeamService);
+  private readonly playerService = inject(PlayerService);
+  private readonly mastersService = inject(CricketMastersService);
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
 
@@ -149,8 +156,29 @@ export class MatchListComponent implements OnInit {
     if (statusParam && ['Live', 'Upcoming', 'Completed'].includes(statusParam)) {
       this.selectedStatus.set(statusParam as any);
     }
+
+    // Load supporting data directly so /matches works cleanly without visiting /dashboard first
+    if (this.teamService.teams().length === 0) {
+      this.teamService.getTeams().subscribe({ error: () => {} });
+    }
+    if (this.tournamentService.tournaments().length === 0) {
+      this.tournamentService.getTournaments().subscribe({ error: () => {} });
+    }
+    if (this.playerService.players().length === 0) {
+      this.playerService.getPlayers().subscribe({ error: () => {} });
+    }
+    if (this.mastersService.grounds().length === 0) {
+      this.mastersService.loadAll().subscribe({ error: () => {} });
+    }
+    this.matchService.getMatches().subscribe({
+      error: () => {},
+    });
   }
 
-  onCreateMatch(): void {}
+  onCreateMatch(): void {
+    if (this.isSuperAdmin()) {
+      this.router.navigate(['/matches/create']);
+    }
+  }
 }
 

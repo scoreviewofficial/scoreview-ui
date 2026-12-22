@@ -35,6 +35,16 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/ava
           <span class="text-slate-400 font-medium">{{ match()!.scheduledDate }} &bull; {{ match()!.venue }}</span>
         </div>
 
+        <div class="flex justify-end pt-3">
+          <button
+            type="button"
+            (click)="refreshMatch()"
+            class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors"
+          >
+            <app-icon name="refresh" [size]="14"></app-icon> Refresh Score
+          </button>
+        </div>
+
         <!-- Scores Hero Row -->
         <div class="py-6 grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
           <!-- Team A -->
@@ -252,15 +262,19 @@ export class MatchDetailComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id) {
-      this.matchService.getMatchById(id).subscribe((m) => this.match.set(m || null));
-    }
+    this.refreshMatch();
 
     // Check query param or sub-route
     const sub = this.route.snapshot.url[this.route.snapshot.url.length - 1]?.path;
     if (sub && ['scorecard', 'commentary', 'playing-xi'].includes(sub)) {
       this.activeTab.set(sub as any);
+    }
+  }
+
+  refreshMatch(): void {
+    const id = this.route.snapshot.paramMap.get('id');
+    if (id) {
+      this.matchService.getMatchById(id).subscribe((m) => this.match.set(m || null));
     }
   }
 }

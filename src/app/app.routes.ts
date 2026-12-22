@@ -287,7 +287,7 @@ export const routes: Routes = [
       import('./features/settings/settings.component').then((m) => m.SettingsComponent),
   },
 
-  // Redirects
-  { path: '', redirectTo: '/dashboard', pathMatch: 'full' },
-  { path: '**', redirectTo: '/dashboard' },
+  // Redirects — send users directly to Matches for the simplest flow
+  { path: '', redirectTo: '/matches', pathMatch: 'full' },
+  { path: '**', redirectTo: '/matches' },
 ];

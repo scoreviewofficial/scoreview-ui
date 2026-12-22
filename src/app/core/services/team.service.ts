@@ -5,6 +5,7 @@ import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { StorageService } from './storage.service';
 import { Team, TeamCategory } from '../models/team.model';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
+import { getAvatarDataUrl } from '../../shared/utils/avatar.util';
 
 export interface BackendTeamDto {
   id: string;
@@ -67,10 +68,7 @@ export class TeamService {
       id: dto.id,
       name: dto.name,
       shortName,
-      logoUrl:
-        dto.logo ||
-        'https://ui-avatars.com/api/?background=16a34a&color=fff&bold=true&name=' +
-          encodeURIComponent(shortName),
+      logoUrl: dto.logo || getAvatarDataUrl(shortName, '#16a34a'),
       city: dto.city || 'Chennai',
       state: '',
       country: 'India',

@@ -1,8 +1,10 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { RouterModule, Router } from '@angular/router';
 import { TournamentService } from '../../../core/services/tournament.service';
+import { MatchService } from '../../../core/services/match.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { Match } from '../../../core/models/match.model';
 import { Tournament, TournamentStatus, TournamentFormat } from '../../../core/models/tournament.model';
 import { TournamentCardComponent } from '../../../shared/components/tournament-card/tournament-card.component';
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
@@ -77,6 +79,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         <app-tournament-card
           *ngFor="let tour of paginatedTournaments"
           [tournament]="tour"
+          [nextMatch]="getNextMatch(tour.id)"
           (delete)="onPromptDelete($event)"
         ></app-tournament-card>
       </div>
@@ -111,7 +114,9 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 })
 export class TournamentListComponent implements OnInit {
   private readonly tournamentService = inject(TournamentService);
+  private readonly matchService = inject(MatchService);
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
@@ -140,8 +145,53 @@ export class TournamentListComponent implements OnInit {
     { label: 'Round Robin', value: 'Round Robin' }
   ];
 
+  private getMatchDateTime(m: Match): number {
+    const dateStr = m.scheduledDate || '9999-12-31';
+    const timeStr = m.scheduledTime || '23:59:59';
+    const ts = Date.parse(`${dateStr}T${timeStr}`);
+    return Number.isNaN(ts) ? Date.parse(dateStr) || Number.MAX_SAFE_INTEGER : ts;
+  }
+
+  getNextMatch(tournamentId: string): Match | undefined {
+    const matches = this.matchService.matches().filter((m) => m.tournamentId === tournamentId);
+    const live = matches.find((m) => m.status === 'Live' || m.status === 'Innings Break');
+    if (live) return live;
+    const upcoming = matches
+      .filter((m) => m.status === 'Upcoming')
+      .sort((a, b) => this.getMatchDateTime(a) - this.getMatchDateTime(b));
+    return upcoming[0];
+  }
+
+  private getTournamentPriority(t: Tournament): { rank: number; sortTime: number } {
+    if (t.status === 'Cancelled') {
+      return { rank: 4, sortTime: Number.MAX_SAFE_INTEGER };
+    }
+    const matches = this.matchService.matches().filter((m) => m.tournamentId === t.id);
+    const hasLive = matches.some((m) => m.status === 'Live' || m.status === 'Innings Break');
+    if (hasLive || t.status === 'Ongoing') {
+      const next = this.getNextMatch(t.id);
+      return { rank: 0, sortTime: next ? this.getMatchDateTime(next) : 0 };
+    }
+
+    const upcoming = matches
+      .filter((m) => m.status === 'Upcoming')
+      .sort((a, b) => this.getMatchDateTime(a) - this.getMatchDateTime(b));
+    if (upcoming.length > 0) {
+      return { rank: 1, sortTime: this.getMatchDateTime(upcoming[0]) };
+    }
+
+    const allMatchesCompleted = matches.length > 0 && matches.every((m) => m.status === 'Completed');
+    if (t.status === 'Completed' || allMatchesCompleted) {
+      const endTs = Date.parse(t.endDate || t.startDate || '') || 0;
+      return { rank: 3, sortTime: -endTs };
+    }
+
+    const startTs = Date.parse(t.startDate || '9999-12-31') || Number.MAX_SAFE_INTEGER;
+    return { rank: 2, sortTime: startTs };
+  }
+
   get filteredTournaments(): Tournament[] {
-    return this.tournamentService.tournaments().filter((t) => {
+    const filtered = this.tournamentService.tournaments().filter((t) => {
       const matchSearch =
         !this.searchQuery ||
         t.name.toLowerCase().includes(this.searchQuery.toLowerCase()) ||
@@ -153,6 +203,13 @@ export class TournamentListComponent implements OnInit {
 
       return matchSearch && matchStatus && matchFormat;
     });
+
+    return filtered.sort((a, b) => {
+      const pa = this.getTournamentPriority(a);
+      const pb = this.getTournamentPriority(b);
+      if (pa.rank !== pb.rank) return pa.rank - pb.rank;
+      return pa.sortTime - pb.sortTime;
+    });
   }
 
   get paginatedTournaments(): Tournament[] {
@@ -160,7 +217,10 @@ export class TournamentListComponent implements OnInit {
     return this.filteredTournaments.slice(start, start + this.pageSize);
   }
 
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    this.tournamentService.getTournaments().subscribe({ error: () => {} });
+    this.matchService.getMatches().subscribe({ error: () => {} });
+  }
 
   onSearchChange(q: string): void {
     this.searchQuery = q;
@@ -182,6 +242,10 @@ export class TournamentListComponent implements OnInit {
     }
   }
 
-  onCreateTournament(): void {}
+  onCreateTournament(): void {
+    if (this.isSuperAdmin()) {
+      this.router.navigate(['/tournaments/create']);
+    }
+  }
 }
 

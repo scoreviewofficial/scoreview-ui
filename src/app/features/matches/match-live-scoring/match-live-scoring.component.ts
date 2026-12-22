@@ -71,74 +71,166 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
       <!-- Flagship CricHeroes-style Live Scoreboard Card -->
       <app-live-scoreboard [match]="match()!"></app-live-scoreboard>
 
-      <!-- Active Scoring Pad (Live, or Upcoming once Start Match is opened) -->
-      <div *ngIf="match()!.status === 'Live' || match()!.status === 'Upcoming'" class="space-y-4">
-        <!-- Quick Toss / Match Setup bar before the first ball -->
-        <div
-          *ngIf="currentInnings.ballEvents.length === 0 && match()!.currentInningsNumber === 1"
-          class="bg-blue-50 border border-blue-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
-        >
-          <div class="text-blue-900 font-semibold">
-            <span *ngIf="match()!.toss; else noToss">
-              Toss: <strong>{{ match()!.toss!.winnerName }}</strong> won and chose to <strong>{{ match()!.toss!.decision }}</strong>.
-            </span>
-            <ng-template #noToss>
-              Toss not recorded yet. {{ match()!.innings[0].battingTeamName }} batting first.
-            </ng-template>
-          </div>
+      <!-- Big, Clear Step-by-Step Guide (automatically hides once players are picked / scoring starts) -->
+      <div
+        *ngIf="(match()!.status === 'Live' || match()!.status === 'Upcoming') && !hasOpeners && currentInnings.ballEvents.length === 0"
+        class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-3"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <h2 class="text-base sm:text-lg font-black text-slate-900">How to Start Scoring (3 Easy Steps)</h2>
           <div class="flex items-center gap-2">
             <button
-              (click)="openTossModal()"
-              class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors"
-            >
-              {{ match()!.toss ? 'Edit Toss' : 'Set Toss' }}
-            </button>
-            <button
+              type="button"
               (click)="openOversModal()"
-              class="px-3 py-1.5 rounded-xl bg-white border border-blue-200 hover:bg-blue-100 text-blue-800 font-bold text-xs transition-colors"
+              class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition-colors"
             >
               Overs: {{ match()!.totalOvers }}
             </button>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+              {{ match()!.toss ? (hasOpeners ? (currentInnings.ballEvents.length > 0 ? '3 / 3 Done' : '2 / 3 Done') : '1 / 3 Done') : '0 / 3 Done' }}
+            </span>
           </div>
         </div>
 
-        <!-- Over Complete prompt -->
-        <div
-          *ngIf="isOverJustCompleted"
-          class="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 text-xs text-amber-900 font-bold"
-        >
-          <span>Over {{ currentInnings.legalBalls / 6 }} complete! Switch bowler before the next ball.</span>
-          <span class="text-[11px] font-semibold text-amber-700">Use "Change Bowler" below</span>
-        </div>
+        <div class="space-y-3">
+          <!-- STEP 1: TOSS -->
+          <div
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border-2 transition-all"
+            [ngClass]="match()!.toss
+              ? 'bg-green-50 border-green-400'
+              : 'bg-blue-50 border-blue-500 shadow-xs'"
+          >
+            <div class="flex items-center gap-3.5">
+              <div
+                class="w-10 h-10 rounded-full flex items-center justify-center font-black text-base shrink-0"
+                [ngClass]="match()!.toss ? 'bg-green-600 text-white' : 'bg-blue-600 text-white'"
+              >
+                {{ match()!.toss ? '✓' : '1' }}
+              </div>
+              <div>
+                <p class="text-sm sm:text-base font-black text-slate-900">
+                  Step 1: Choose Who Won the Toss
+                </p>
+                <p class="text-xs sm:text-sm font-medium text-slate-600 mt-0.5">
+                  <span *ngIf="match()!.toss; else tossHelp">
+                    {{ match()!.toss!.winnerName }} won the toss and chose to <strong>{{ match()!.toss!.decision === 'bat' ? 'Bat First' : 'Bowl First' }}</strong>.
+                  </span>
+                  <ng-template #tossHelp>
+                    Pick which team won the coin toss and whether they Bat or Bowl first.
+                  </ng-template>
+                </p>
+              </div>
+            </div>
 
-        <!-- If batters or bowler not initialized, show initial selector -->
-        <div
-          *ngIf="!match()!.currentStrikerId || !match()!.currentNonStrikerId || !match()!.currentBowlerId"
-          class="bg-amber-50 border border-amber-200 rounded-3xl p-6 text-center space-y-4"
-        >
-          <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mx-auto">
-            <app-icon name="cricketBat" [size]="24"></app-icon>
-          </div>
-          <div>
-            <h3 class="font-black text-base text-amber-900">Initialize Opening Batters & Bowler</h3>
-            <p class="text-xs text-amber-700 max-w-md mx-auto mt-1">
-              Select who will face the first ball (striker), non-striker, and opening bowler to start scoring.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center justify-center gap-2">
             <button
-              (click)="openInitModal()"
-              class="px-6 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs sm:text-sm shadow-md"
-            >
-              Select Openers
-            </button>
-            <button
+              type="button"
               (click)="openTossModal()"
-              class="px-4 py-2.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs sm:text-sm hover:bg-amber-100"
+              class="px-5 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm shrink-0 transition-all"
+              [ngClass]="match()!.toss
+                ? 'bg-white border border-green-400 text-green-800 hover:bg-green-100'
+                : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'"
             >
-              Set Toss
+              {{ match()!.toss ? 'Change Toss' : 'Set Toss →' }}
             </button>
           </div>
+
+          <!-- STEP 2: PICK PLAYERS -->
+          <div
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border-2 transition-all"
+            [ngClass]="hasOpeners
+              ? 'bg-green-50 border-green-400'
+              : (match()!.toss ? 'bg-amber-50 border-amber-500 shadow-xs' : 'bg-slate-50 border-slate-200')"
+          >
+            <div class="flex items-center gap-3.5">
+              <div
+                class="w-10 h-10 rounded-full flex items-center justify-center font-black text-base shrink-0"
+                [ngClass]="hasOpeners ? 'bg-green-600 text-white' : (match()!.toss ? 'bg-amber-500 text-white' : 'bg-slate-300 text-slate-700')"
+              >
+                {{ hasOpeners ? '✓' : '2' }}
+              </div>
+              <div>
+                <p class="text-sm sm:text-base font-black text-slate-900">
+                  Step 2: Pick 2 Batters & 1 Bowler
+                </p>
+                <p class="text-xs sm:text-sm font-medium text-slate-600 mt-0.5">
+                  <span *ngIf="hasOpeners; else openersHelp">
+                    Opening players are ready! You can change them anytime.
+                  </span>
+                  <ng-template #openersHelp>
+                    Choose the <strong>Striker</strong> (facing the ball), <strong>Non-Striker</strong>, and <strong>Opening Bowler</strong>.
+                  </ng-template>
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              (click)="openInitModal()"
+              class="px-5 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm shrink-0 transition-all"
+              [ngClass]="hasOpeners
+                ? 'bg-white border border-green-400 text-green-800 hover:bg-green-100'
+                : (match()!.toss ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm' : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100')"
+            >
+              {{ hasOpeners ? 'Change Players' : 'Pick Players →' }}
+            </button>
+          </div>
+
+          <!-- STEP 3: TAP RUNS -->
+          <div
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border-2 transition-all"
+            [ngClass]="currentInnings.ballEvents.length > 0
+              ? 'bg-green-50 border-green-400'
+              : (hasOpeners ? 'bg-green-50 border-green-500 shadow-xs' : 'bg-slate-50 border-slate-200')"
+          >
+            <div class="flex items-center gap-3.5">
+              <div
+                class="w-10 h-10 rounded-full flex items-center justify-center font-black text-base shrink-0"
+                [ngClass]="hasOpeners || currentInnings.ballEvents.length > 0 ? 'bg-green-600 text-white' : 'bg-slate-300 text-slate-700'"
+              >
+                {{ currentInnings.ballEvents.length > 0 ? '✓' : '3' }}
+              </div>
+              <div>
+                <p class="text-sm sm:text-base font-black text-slate-900">
+                  Step 3: Tap Runs for Every Ball
+                </p>
+                <p class="text-xs sm:text-sm font-medium text-slate-600 mt-0.5">
+                  <span *ngIf="currentInnings.ballEvents.length > 0; else scoreHelp">
+                    Scoring is live! Tap <strong>0–6</strong>, <strong>Wide</strong>, <strong>No Ball</strong>, or <strong>Wicket</strong> below.
+                  </span>
+                  <ng-template #scoreHelp>
+                    Use the big buttons below: tap <strong>0</strong> (dot), <strong>1–6</strong> (runs), <strong>Wide / No Ball</strong>, or <strong>Out / Wicket</strong>.
+                  </ng-template>
+                </p>
+              </div>
+            </div>
+
+            <span
+              class="px-4 py-2 rounded-xl font-extrabold text-xs sm:text-sm text-center shrink-0"
+              [ngClass]="currentInnings.ballEvents.length > 0
+                ? 'bg-green-600 text-white'
+                : (hasOpeners ? 'bg-green-600 text-white' : 'bg-slate-200 text-slate-700')"
+            >
+              {{ currentInnings.ballEvents.length > 0 ? 'Scoring Live ↓' : (hasOpeners ? 'Start Below ↓' : 'Waiting for Step 2') }}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Scoring Pad (Live, or Upcoming once Start Match is opened) -->
+      <div *ngIf="match()!.status === 'Live' || match()!.status === 'Upcoming'" class="space-y-4">
+        <!-- Over Complete prompt (clickable to open next bowler popup) -->
+        <div
+          *ngIf="isOverJustCompleted && !nextOverBowlerConfirmed()"
+          class="bg-amber-50 border-2 border-amber-400 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 font-bold"
+        >
+          <span>Over {{ currentInnings.legalBalls / 6 }} complete! Select the next bowler before continuing.</span>
+          <button
+            type="button"
+            (click)="openNextBowlerModal()"
+            class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs transition-colors"
+          >
+            Select Bowler →
+          </button>
         </div>
 
         <!-- CricHeroes Touch Scoring Controls Pad (always visible so scorer can see all buttons) -->
@@ -497,6 +589,64 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           </div>
         </div>
       </app-modal>
+
+      <!-- OVER COMPLETE — SELECT NEXT BOWLER POPUP -->
+      <app-modal
+        [isOpen]="showNextBowlerModal()"
+        [title]="'Over ' + completedOverNumber + ' Complete — Select Next Bowler'"
+        (close)="showNextBowlerModal.set(false)"
+      >
+        <div class="space-y-4">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold">
+            Over <strong>{{ completedOverNumber }}</strong> is done ({{ currentInnings.totalRuns }}/{{ currentInnings.wickets }} in {{ currentInnings.overs }} ov).
+            Pick who will bowl Over <strong>{{ completedOverNumber + 1 }}</strong>.
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+            <button
+              *ngFor="let b of currentBowlingSquad"
+              type="button"
+              (click)="nextBowlerId = b.id"
+              [disabled]="b.id === lastBowlerId && currentBowlingSquad.length > 1"
+              class="p-3 rounded-2xl border-2 text-left flex items-center justify-between gap-2 transition-all"
+              [ngClass]="{
+                'opacity-45 cursor-not-allowed bg-slate-100 border-slate-200': b.id === lastBowlerId && currentBowlingSquad.length > 1,
+                'border-green-600 bg-green-50': nextBowlerId === b.id,
+                'border-slate-200 hover:border-green-400 hover:bg-green-50/40': nextBowlerId !== b.id && !(b.id === lastBowlerId && currentBowlingSquad.length > 1)
+              }"
+            >
+              <div class="min-w-0">
+                <p class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">{{ b.fullName }}</p>
+                <p class="text-[11px] text-slate-500 truncate">{{ b.bowlingStyle }}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <span *ngIf="b.id === lastBowlerId" class="text-[10px] font-bold text-amber-700 block">Just Bowled</span>
+                <span *ngIf="getBowlerSummary(b.id)" class="text-[10px] font-bold text-slate-600 block">
+                  {{ getBowlerSummary(b.id) }}
+                </span>
+              </div>
+            </button>
+          </div>
+
+          <div class="pt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              (click)="showNextBowlerModal.set(false)"
+              class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs"
+            >
+              Later
+            </button>
+            <button
+              type="button"
+              (click)="confirmNextBowler()"
+              [disabled]="!nextBowlerId"
+              class="px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs sm:text-sm disabled:opacity-50"
+            >
+              Start Over {{ completedOverNumber + 1 }} →
+            </button>
+          </div>
+        </div>
+      </app-modal>
     </div>
   `
 })
@@ -512,6 +662,8 @@ export class MatchLiveScoringComponent implements OnInit {
   readonly showSecondInningsModal = signal(false);
   readonly showTossModal = signal(false);
   readonly showOversModal = signal(false);
+  readonly showNextBowlerModal = signal(false);
+  readonly nextOverBowlerConfirmed = signal(false);
 
   initStrikerId = '';
   initNonStrikerId = '';
@@ -524,6 +676,9 @@ export class MatchLiveScoringComponent implements OnInit {
   tossWinnerId = '';
   tossDecision: 'bat' | 'bowl' = 'bat';
   editedOvers = 20;
+  nextBowlerId = '';
+  lastBowlerId = '';
+  completedOverNumber = 0;
 
   get allPlayers(): Player[] {
     return this.playerService.players();
@@ -532,6 +687,11 @@ export class MatchLiveScoringComponent implements OnInit {
   get currentInnings() {
     const m = this.match()!;
     return m.innings[m.currentInningsNumber - 1];
+  }
+
+  get hasOpeners(): boolean {
+    const m = this.match();
+    return !!(m && m.currentStrikerId && m.currentNonStrikerId && m.currentBowlerId);
   }
 
   get isOverJustCompleted(): boolean {
@@ -674,6 +834,33 @@ export class MatchLiveScoringComponent implements OnInit {
       });
   }
 
+  getBowlerSummary(bowlerId: string): string {
+    const stats = this.currentInnings.bowlingScores.find((b) => b.playerId === bowlerId);
+    if (!stats || (stats.balls === 0 && stats.runs === 0 && stats.wickets === 0)) return '';
+    return `${stats.wickets}-${stats.runs} (${stats.overs})`;
+  }
+
+  openNextBowlerModal(): void {
+    const m = this.match();
+    if (!m) return;
+    this.completedOverNumber = Math.floor(this.currentInnings.legalBalls / 6);
+    this.lastBowlerId = m.currentBowlerId || '';
+    const candidate = this.currentBowlingSquad.find((b) => b.id !== this.lastBowlerId) || this.currentBowlingSquad[0];
+    this.nextBowlerId = candidate?.id || '';
+    this.showNextBowlerModal.set(true);
+  }
+
+  confirmNextBowler(): void {
+    const m = this.match();
+    if (!m || !this.nextBowlerId) return;
+    this.scoringService.changeBowler(m.id, this.nextBowlerId).subscribe((updated) => {
+      this.match.set({ ...updated });
+      this.nextOverBowlerConfirmed.set(true);
+      this.showNextBowlerModal.set(false);
+      this.toast.show(`Bowler updated for Over ${this.completedOverNumber + 1}!`, 'success');
+    });
+  }
+
   onRecordBall(payload: RecordBallPayload): void {
     const m = this.match();
     if (!m || !m.currentStrikerId || !m.currentNonStrikerId || !m.currentBowlerId) {
@@ -682,9 +869,25 @@ export class MatchLiveScoringComponent implements OnInit {
       return;
     }
 
+    // If an over just ended and scorer hasn't picked the next bowler yet, prompt first
+    if (this.isOverJustCompleted && !this.nextOverBowlerConfirmed()) {
+      this.toast.show('Over complete! Please select the next bowler first.', 'info');
+      this.openNextBowlerModal();
+      return;
+    }
+
+    const prevInn = m.innings[m.currentInningsNumber - 1];
+    const prevLegalBalls = prevInn.legalBalls;
+    const prevBowlerId = m.currentBowlerId;
+
     this.scoringService.recordBall(payload).subscribe({
       next: (updatedMatch) => {
         this.match.set(updatedMatch);
+        const updatedInn = updatedMatch.innings[updatedMatch.currentInningsNumber - 1];
+        const isLegalDelivered = updatedInn.legalBalls > prevLegalBalls;
+        if (isLegalDelivered) {
+          this.nextOverBowlerConfirmed.set(false);
+        }
 
         if (payload.isWicket) {
           this.toast.show('WICKET recorded!', 'error');
@@ -692,6 +895,21 @@ export class MatchLiveScoringComponent implements OnInit {
           this.toast.show('SIX! Massive hit!', 'success');
         } else if (payload.isBoundaryFour || payload.runsBat === 4) {
           this.toast.show('FOUR! Pierced the gap!', 'success');
+        }
+
+        const overJustFinished =
+          isLegalDelivered &&
+          updatedInn.legalBalls % 6 === 0 &&
+          !updatedInn.isCompleted &&
+          updatedMatch.status === 'Live';
+
+        if (overJustFinished) {
+          this.completedOverNumber = Math.floor(updatedInn.legalBalls / 6);
+          this.lastBowlerId = prevBowlerId || '';
+          const nextCandidate =
+            this.currentBowlingSquad.find((b) => b.id !== this.lastBowlerId) || this.currentBowlingSquad[0];
+          this.nextBowlerId = nextCandidate?.id || '';
+          this.showNextBowlerModal.set(true);
         }
       },
       error: (err) => {
@@ -728,6 +946,7 @@ export class MatchLiveScoringComponent implements OnInit {
     if (!m) return;
     this.scoringService.changeBowler(m.id, newBowlerId).subscribe((updated) => {
       this.match.set(updated);
+      this.nextOverBowlerConfirmed.set(true);
       this.toast.show('Bowler changed successfully.', 'info');
     });
   }
