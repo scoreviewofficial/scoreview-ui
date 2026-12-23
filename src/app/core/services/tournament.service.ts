@@ -13,6 +13,7 @@ import {
 } from '../models/tournament.model';
 import { Match } from '../models/match.model';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
+import { getAvatarDataUrl, getBannerDataUrl } from '../../shared/utils/avatar.util';
 
 export interface BackendTournamentDto {
   id: string;
@@ -145,12 +146,8 @@ export class TournamentService {
     return {
       id: dto.id,
       name: dto.name,
-      logoUrl:
-        dto.logo ||
-        'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=200',
-      bannerUrl:
-        dto.banner ||
-        'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=1000',
+      logoUrl: dto.logo || getAvatarDataUrl(dto.name, '#16a34a'),
+      bannerUrl: dto.banner || getBannerDataUrl(dto.name),
       description: dto.description || '',
       organizerName: dto.organizerName || 'Cricket Organizer',
       organizerContact: dto.organizerMobile || '',

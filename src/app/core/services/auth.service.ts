@@ -16,6 +16,7 @@ import {
 } from '../models/user.model';
 import { API_ENDPOINTS, DEFAULT_TENANT } from '../constants/api-endpoints';
 import { PERMISSIONS } from '../constants/permissions';
+import { getAvatarDataUrl } from '../../shared/utils/avatar.util';
 
 @Injectable({
   providedIn: 'root',
@@ -255,8 +256,7 @@ export class AuthService {
               avatarUrl:
                 profile?.imageUrl ||
                 claims?.imageUrl ||
-                'https://ui-avatars.com/api/?background=16a34a&color=fff&bold=true&name=' +
-                  encodeURIComponent(fullName),
+                getAvatarDataUrl(fullName, '#16a34a'),
               createdAt: new Date().toISOString(),
             };
 

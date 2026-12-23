@@ -33,7 +33,7 @@ interface NavItem {
     >
       <!-- Brand Header -->
       <div class="flex items-center justify-between h-16 px-4 bg-slate-950/60 border-b border-slate-800/80">
-        <a routerLink="/dashboard" class="flex items-center gap-3 overflow-hidden group">
+        <a routerLink="/matches" (click)="closeMobile.emit()" class="flex items-center gap-3 overflow-hidden group">
           <div class="w-10 h-10 rounded-xl bg-green-600 bg-gradient-to-tr from-green-600 to-emerald-400 flex items-center justify-center text-white shadow-lg shadow-green-600/20 group-hover:scale-105 transition-transform shrink-0">
             <app-icon name="cricketBat" [size]="22"></app-icon>
           </div>
@@ -82,14 +82,60 @@ interface NavItem {
         </a>
       </div>
 
-      <!-- Navigation Links -->
+      <!-- Navigation Links (Step-by-Step Hierarchy) -->
       <div class="flex-1 overflow-y-auto px-3 py-4 space-y-5 scrollbar-thin">
-        <!-- Main Section -->
+        <!-- 1. Watch Live & Results -->
+        <div class="space-y-1">
+          <p *ngIf="!collapsed" class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-green-400">
+            Watch & Score
+          </p>
+          <ng-container *ngFor="let item of watchItems">
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="bg-green-600 text-white font-semibold shadow-md shadow-green-600/25"
+              [routerLinkActiveOptions]="{ exact: item.exact }"
+              (click)="closeMobile.emit()"
+              class="flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/80 transition-all text-sm font-medium group"
+              [title]="collapsed ? item.label : ''"
+            >
+              <app-icon [name]="item.icon" [size]="20" class="shrink-0 transition-transform group-hover:scale-110"></app-icon>
+              <span class="truncate" *ngIf="!collapsed">{{ item.label }}</span>
+            </a>
+          </ng-container>
+        </div>
+
+        <!-- 2. Setup Flow (Clear Step Order for Admins / Explore for Viewers) -->
         <div class="space-y-1">
           <p *ngIf="!collapsed" class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-            Cricket Hub
+            {{ canManageMatches() ? 'Setup Order (1 → 4)' : 'Teams & Players' }}
           </p>
-          <ng-container *ngFor="let item of visibleMainItems()">
+          <ng-container *ngFor="let item of visibleSetupItems(); let i = index">
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="bg-green-600 text-white font-semibold shadow-md shadow-green-600/25"
+              [routerLinkActiveOptions]="{ exact: item.exact }"
+              (click)="closeMobile.emit()"
+              class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/80 transition-all text-sm font-medium group"
+              [title]="collapsed ? item.label : ''"
+            >
+              <span
+                *ngIf="canManageMatches() && !collapsed"
+                class="w-5 h-5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-black flex items-center justify-center shrink-0"
+              >
+                {{ i + 1 }}
+              </span>
+              <app-icon *ngIf="!canManageMatches() || collapsed" [name]="item.icon" [size]="20" class="shrink-0 transition-transform group-hover:scale-110"></app-icon>
+              <span class="truncate" *ngIf="!collapsed">{{ item.label }}</span>
+            </a>
+          </ng-container>
+        </div>
+
+        <!-- 3. More -->
+        <div class="space-y-1">
+          <p *ngIf="!collapsed" class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+            More
+          </p>
+          <ng-container *ngFor="let item of moreItems">
             <a
               [routerLink]="item.path"
               routerLinkActive="bg-green-600 text-white font-semibold shadow-md shadow-green-600/25"
@@ -110,7 +156,7 @@ interface NavItem {
           </ng-container>
         </div>
 
-        <!-- Administration Section (Permission-Gated) -->
+        <!-- 4. Administration Section (Permission-Gated) -->
         <div class="space-y-1" *ngIf="visibleAdminItems().length > 0">
           <p *ngIf="!collapsed" class="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
             Administration
@@ -128,6 +174,20 @@ interface NavItem {
               <span class="truncate" *ngIf="!collapsed">{{ item.label }}</span>
             </a>
           </ng-container>
+        </div>
+
+        <!-- Settings (Low priority, at the bottom) -->
+        <div class="pt-2 border-t border-slate-800/60">
+          <a
+            routerLink="/settings"
+            routerLinkActive="bg-slate-700 text-white font-semibold"
+            (click)="closeMobile.emit()"
+            class="flex items-center gap-3.5 px-3 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all text-xs font-medium group"
+            [title]="collapsed ? 'Settings' : ''"
+          >
+            <app-icon name="settings" [size]="18" class="shrink-0"></app-icon>
+            <span class="truncate" *ngIf="!collapsed">Settings</span>
+          </a>
         </div>
       </div>
 
@@ -200,15 +260,26 @@ export class AppSidebarComponent {
     this.storage.matches().filter((m) => m.status === 'Live' || m.status === 'Innings Break').length;
   readonly unreadNotifs = this.notifService.unreadCount;
 
-  private readonly mainItems: NavItem[] = [
-    { label: 'Dashboard', path: '/dashboard', icon: 'home', exact: true },
-    { label: 'Matches', path: '/matches', icon: 'activity', exact: false },
-    { label: 'Teams', path: '/teams', icon: 'shield', exact: false },
-    { label: 'Players', path: '/players', icon: 'users', exact: false },
+  readonly watchItems: NavItem[] = [
+    { label: 'Matches', path: '/matches', icon: 'activity', exact: true },
     { label: 'Tournaments', path: '/tournaments', icon: 'trophy', exact: false },
     { label: 'Stats & Rankings', path: '/statistics', icon: 'barChart', exact: false },
-    { label: 'Notifications', path: '/notifications', icon: 'bell', exact: false, badge: true },
-    { label: 'Settings', path: '/settings', icon: 'settings', exact: false },
+  ];
+
+  private readonly adminSetupItems: NavItem[] = [
+    { label: 'Create Tournament', path: '/tournaments/create', icon: 'trophy', exact: true },
+    { label: 'Manage Teams', path: '/teams', icon: 'shield', exact: false },
+    { label: 'Manage Players', path: '/players', icon: 'users', exact: false },
+    { label: 'Schedule Match', path: '/matches/create', icon: 'plus', exact: true },
+  ];
+
+  private readonly viewerExploreItems: NavItem[] = [
+    { label: 'Teams', path: '/teams', icon: 'shield', exact: false },
+    { label: 'Players', path: '/players', icon: 'users', exact: false },
+  ];
+
+  readonly moreItems: NavItem[] = [
+    { label: 'Dashboard', path: '/dashboard', icon: 'home', exact: true },
   ];
 
   private readonly adminItems: NavItem[] = [
@@ -217,8 +288,8 @@ export class AppSidebarComponent {
     { label: 'Cricket Masters', path: '/admin/masters', icon: 'database', exact: false, permission: PERMISSIONS.GROUNDS.CREATE },
   ];
 
-  readonly visibleMainItems = computed(() =>
-    this.mainItems.filter((item) => !item.permission || this.authService.hasPermission(item.permission))
+  readonly visibleSetupItems = computed(() =>
+    this.canManageMatches() ? this.adminSetupItems : this.viewerExploreItems
   );
 
   readonly visibleAdminItems = computed(() =>

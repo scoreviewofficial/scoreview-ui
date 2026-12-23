@@ -1,5 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit, signal, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { TeamService } from '../../../core/services/team.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -111,6 +111,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 export class TeamListComponent implements OnInit {
   private readonly teamService = inject(TeamService);
   private readonly authService = inject(AuthService);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly toast = inject(ToastService);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
@@ -157,7 +158,10 @@ export class TeamListComponent implements OnInit {
     return this.filteredTeams.slice(start, start + this.pageSize);
   }
 
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    this.teamService.getTeams().subscribe({ error: () => {} });
+  }
 
   onSearchChange(q: string): void {
     this.searchQuery = q;

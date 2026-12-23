@@ -8,6 +8,7 @@ import { Team, TeamCategory } from '../../../core/models/team.model';
 import { Player } from '../../../core/models/player.model';
 import { ToastService } from '../../../shared/components/toast/toast-notification.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/avatar.util';
 
 @Component({
   selector: 'app-team-create',
@@ -101,7 +102,8 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
                   class="flex-1 px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
                 />
                 <img
-                  [src]="logoUrl || 'https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&q=80&w=150'"
+                  [src]="logoUrl || avatar(shortName || name || 'Team', '#16a34a')"
+                  (error)="onImgError($event, shortName || name || 'Team', '#16a34a')"
                   alt="Preview"
                   class="w-10 h-10 rounded-xl object-cover ring-2 ring-slate-200 shrink-0"
                 />
@@ -257,6 +259,8 @@ export class TeamCreateComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  readonly avatar = getAvatarDataUrl;
+  readonly onImgError = applyAvatarFallback;
 
   readonly isEditMode = signal(false);
   readonly loading = signal(false);

@@ -1,4 +1,4 @@
-import { Component, Output, EventEmitter, inject, signal } from '@angular/core';
+import { Component, Output, EventEmitter, inject, signal, ElementRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -62,7 +62,8 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
         <!-- Quick Create Dropdown (Permission-gated) -->
         <div class="relative" *ngIf="canShowCreate()">
           <button
-            (click)="showCreateMenu.set(!showCreateMenu())"
+            type="button"
+            (click)="toggleCreateMenu($event)"
             class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-600 text-white font-semibold text-xs sm:text-sm hover:bg-green-700 transition-colors shadow-xs"
           >
             <app-icon name="plus" [size]="16"></app-icon>
@@ -105,25 +106,11 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
           {{ roleLabel() }}
         </span>
 
-        <!-- Notifications -->
-        <a
-          routerLink="/notifications"
-          class="relative p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-          title="Notifications"
-        >
-          <app-icon name="bell" [size]="20"></app-icon>
-          <span
-            *ngIf="unreadNotifs() > 0"
-            class="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-red-600 rounded-full ring-2 ring-white"
-          >
-            {{ unreadNotifs() }}
-          </span>
-        </a>
-
         <!-- User menu -->
         <div class="relative">
           <button
-            (click)="showUserMenu.set(!showUserMenu())"
+            type="button"
+            (click)="toggleUserMenu($event)"
             class="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-green-500/30 transition-all"
           >
             <img
@@ -190,6 +177,7 @@ export class AppHeaderComponent {
   private readonly notifService = inject(NotificationService);
   readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly elementRef = inject(ElementRef);
   readonly avatar = getAvatarDataUrl;
   readonly onImgError = applyAvatarFallback;
 
@@ -213,6 +201,32 @@ export class AppHeaderComponent {
 
   readonly liveMatch = () =>
     this.storage.matches().find((m) => m.status === 'Live' || m.status === 'Innings Break');
+
+  toggleCreateMenu(event: Event): void {
+    event.stopPropagation();
+    this.showUserMenu.set(false);
+    this.showCreateMenu.set(!this.showCreateMenu());
+  }
+
+  toggleUserMenu(event: Event): void {
+    event.stopPropagation();
+    this.showCreateMenu.set(false);
+    this.showUserMenu.set(!this.showUserMenu());
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: Event): void {
+    if (!this.elementRef.nativeElement.contains(event.target)) {
+      this.showUserMenu.set(false);
+      this.showCreateMenu.set(false);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    this.showUserMenu.set(false);
+    this.showCreateMenu.set(false);
+  }
 
   onGlobalSearch(): void {
     if (this.searchQuery.trim()) {

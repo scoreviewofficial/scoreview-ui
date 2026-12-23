@@ -1,5 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit, signal, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { TournamentService } from '../../../core/services/tournament.service';
 import { MatchService } from '../../../core/services/match.service';
@@ -117,6 +117,7 @@ export class TournamentListComponent implements OnInit {
   private readonly matchService = inject(MatchService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly toast = inject(ToastService);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
@@ -218,6 +219,7 @@ export class TournamentListComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
     this.tournamentService.getTournaments().subscribe({ error: () => {} });
     this.matchService.getMatches().subscribe({ error: () => {} });
   }

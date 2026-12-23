@@ -6,6 +6,7 @@ import { StorageService } from './storage.service';
 import { Player, PlayerRole, BattingStyle, BowlingStyle } from '../models/player.model';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
 import { BackendTeamPlayerDto } from './team.service';
+import { getAvatarDataUrl } from '../../shared/utils/avatar.util';
 
 export interface BackendPlayerDto {
   id: string;
@@ -101,10 +102,7 @@ export class PlayerService {
     return {
       id: dto.id,
       fullName: dto.playerName,
-      photoUrl:
-        dto.profileImage ||
-        'https://ui-avatars.com/api/?background=0f172a&color=fff&bold=true&name=' +
-          encodeURIComponent(dto.playerName),
+      photoUrl: dto.profileImage || getAvatarDataUrl(dto.playerName, '#0f172a'),
       dateOfBirth: dto.dateOfBirth || undefined,
       gender: (dto.gender as 'Male' | 'Female' | 'Other') || 'Male',
       city: dto.city || 'Chennai',

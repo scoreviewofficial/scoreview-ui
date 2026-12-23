@@ -1,6 +1,6 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { Component, inject, OnInit, signal, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { RouterModule, Router } from '@angular/router';
 import { PlayerService } from '../../../core/services/player.service';
 import { TeamService } from '../../../core/services/team.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -129,6 +129,8 @@ export class PlayerListComponent implements OnInit {
   private readonly playerService = inject(PlayerService);
   private readonly teamService = inject(TeamService);
   private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly platformId = inject(PLATFORM_ID);
   private readonly toast = inject(ToastService);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
@@ -189,7 +191,13 @@ export class PlayerListComponent implements OnInit {
     return this.filteredPlayers.slice(start, start + this.pageSize);
   }
 
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    if (this.teamService.teams().length === 0) {
+      this.teamService.getTeams().subscribe({ error: () => {} });
+    }
+    this.playerService.getPlayers().subscribe({ error: () => {} });
+  }
 
   onSearchChange(q: string): void {
     this.searchQuery = q;
@@ -211,6 +219,10 @@ export class PlayerListComponent implements OnInit {
     }
   }
 
-  onCreatePlayer(): void {}
+  onCreatePlayer(): void {
+    if (this.isSuperAdmin()) {
+      this.router.navigate(['/players/create']);
+    }
+  }
 }
 
