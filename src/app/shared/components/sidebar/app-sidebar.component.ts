@@ -263,7 +263,6 @@ export class AppSidebarComponent {
   readonly watchItems: NavItem[] = [
     { label: 'Matches', path: '/matches', icon: 'activity', exact: true },
     { label: 'Tournaments', path: '/tournaments', icon: 'trophy', exact: false },
-    { label: 'Stats & Rankings', path: '/statistics', icon: 'barChart', exact: false },
   ];
 
   private readonly adminSetupItems: NavItem[] = [
@@ -279,6 +278,7 @@ export class AppSidebarComponent {
   ];
 
   readonly moreItems: NavItem[] = [
+    { label: 'Stats & Rankings', path: '/statistics', icon: 'barChart', exact: false },
     { label: 'Dashboard', path: '/dashboard', icon: 'home', exact: true },
   ];
 

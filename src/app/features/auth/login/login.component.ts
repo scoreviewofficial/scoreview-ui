@@ -72,15 +72,18 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
                 required
                 autocomplete="current-password"
                 placeholder="Enter your password"
-                class="w-full px-4 py-3 pr-11 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/25 focus:border-green-600 transition-all font-medium text-slate-900 placeholder:text-slate-400"
+                class="w-full px-4 py-3 pr-12 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/25 focus:border-green-600 transition-all font-medium text-slate-900 placeholder:text-slate-400"
               />
               <button
                 type="button"
-                (click)="showPassword.set(!showPassword())"
-                class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 transition-colors"
+                (mousedown)="$event.preventDefault()"
+                (click)="togglePassword()"
+                class="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
                 [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+                [attr.title]="showPassword() ? 'Hide password' : 'Show password'"
+                [attr.aria-pressed]="showPassword()"
               >
-                <app-icon [name]="showPassword() ? 'eye' : 'lock'" [size]="16"></app-icon>
+                <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="18"></app-icon>
               </button>
             </div>
           </div>
@@ -133,6 +136,10 @@ export class LoginComponent {
   readonly showPassword = signal(false);
   readonly loading = signal(false);
   readonly errorMessage = signal('');
+
+  togglePassword(): void {
+    this.showPassword.update((v) => !v);
+  }
 
   onSubmit(): void {
     if (!this.identifier.trim() || !this.password) return;
