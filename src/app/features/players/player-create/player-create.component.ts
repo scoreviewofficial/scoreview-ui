@@ -15,56 +15,129 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/ava
   standalone: true,
   imports: [CommonModule, RouterModule, FormsModule, IconComponent],
   template: `
-    <div class="max-w-4xl mx-auto space-y-6 pb-12">
-      <!-- Breadcrumb & Title -->
-      <div>
-        <nav class="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-2">
-          <a routerLink="/players" class="hover:text-green-600">Players</a>
-          <span>/</span>
-          <span class="text-slate-700">{{ isEditMode() ? 'Edit Player' : 'Create Player' }}</span>
-        </nav>
-        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-          {{ isEditMode() ? 'Edit Cricket Player' : 'Register New Player' }}
-        </h1>
-        <p class="text-xs sm:text-sm text-slate-500 font-medium">Record personal info, playing specialty and club registration</p>
+    <div class="max-w-xl mx-auto space-y-4 pb-12">
+      <!-- Simple Header -->
+      <div class="flex items-center justify-between gap-2">
+        <a routerLink="/players" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-600 hover:text-green-600">
+          <app-icon name="arrow-left" [size]="16"></app-icon> Players
+        </a>
       </div>
 
-      <form (ngSubmit)="onSubmit()" class="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
-        <!-- Personal Information Section -->
+      <form (ngSubmit)="onSubmit()" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-5">
         <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="user" [size]="16" class="text-green-600"></app-icon> Personal Information
-          </h3>
+          <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            {{ isEditMode() ? 'Edit Player' : 'Add Player' }}
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+            Only Player Name is required. Everything else is optional.
+          </p>
+        </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- 1. Player Name (Only Required Field) -->
+        <div>
+          <label class="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5">
+            Player Name <span class="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            [(ngModel)]="fullName"
+            name="fullName"
+            required
+            placeholder="e.g. Virat Kohli"
+            class="w-full px-4 py-3 text-base bg-slate-50 border-2 border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-600 font-bold"
+          />
+        </div>
+
+        <!-- 2. Role (4 Simple Tap Buttons) -->
+        <div>
+          <label class="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5">
+            Role
+          </label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button
+              *ngFor="let r of roleOptions"
+              type="button"
+              (click)="role = r.value"
+              class="py-3 px-2 rounded-2xl border-2 text-xs font-black transition-all active:scale-95"
+              [ngClass]="role === r.value
+                ? 'border-green-600 bg-green-50 text-green-800'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-green-400'"
+            >
+              {{ r.label }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Team (Optional) -->
+        <div>
+          <label class="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5">
+            Team <span class="text-slate-400 font-semibold normal-case">(Optional)</span>
+          </label>
+          <select
+            [(ngModel)]="teamId"
+            name="teamId"
+            class="w-full px-4 py-3 text-sm bg-slate-50 border-2 border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold cursor-pointer"
+          >
+            <option value="">No Team (Free Agent)</option>
+            <option *ngFor="let t of teams" [value]="t.id">
+              {{ t.name }}
+            </option>
+          </select>
+        </div>
+
+        <!-- Toggle Optional Extra Fields -->
+        <button
+          type="button"
+          (click)="showMore.set(!showMore())"
+          class="w-full py-2.5 px-4 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 flex items-center justify-center gap-1.5 transition-colors"
+        >
+          <span>{{ showMore() ? 'Hide optional details' : '+ More details (optional)' }}</span>
+        </button>
+
+        <!-- Optional Details (Hidden by default) -->
+        <div *ngIf="showMore()" class="space-y-4 pt-2 border-t border-slate-100">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Full Name *</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">City</label>
               <input
                 type="text"
-                [(ngModel)]="fullName"
-                name="fullName"
-                required
-                placeholder="e.g. Shubman Gill"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                [(ngModel)]="city"
+                name="city"
+                placeholder="e.g. Chennai"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium"
               />
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Date of Birth</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Jersey Number</label>
               <input
-                type="date"
-                [(ngModel)]="dateOfBirth"
-                name="dateOfBirth"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                type="number"
+                [(ngModel)]="jerseyNumber"
+                name="jerseyNumber"
+                min="1"
+                max="99"
+                placeholder="e.g. 18"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-bold"
               />
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Gender</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Mobile</label>
+              <input
+                type="tel"
+                [(ngModel)]="mobile"
+                name="mobile"
+                placeholder="+91 98765 43210"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Gender</label>
               <select
                 [(ngModel)]="gender"
                 name="gender"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium"
               >
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
@@ -73,100 +146,23 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/ava
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">City *</label>
-              <input
-                type="text"
-                [(ngModel)]="city"
-                name="city"
-                required
-                placeholder="e.g. Mumbai"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mobile Number</label>
-              <input
-                type="tel"
-                [(ngModel)]="mobile"
-                name="mobile"
-                placeholder="+91 98765 43210"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Email Address</label>
-              <input
-                type="email"
-                [(ngModel)]="email"
-                name="email"
-                placeholder="player@scoreview.io"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Profile Photo URL</label>
-              <div class="flex items-center gap-3">
-                <input
-                  type="url"
-                  [(ngModel)]="photoUrl"
-                  name="photoUrl"
-                  placeholder="https://... headshot URL"
-                  class="flex-1 px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-                />
-                <img
-                  [src]="photoUrl || avatar(fullName || 'Player', '#0f172a')"
-                  (error)="onImgError($event, fullName || 'Player', '#0f172a')"
-                  alt="Preview"
-                  class="w-10 h-10 rounded-xl object-cover ring-2 ring-slate-200 shrink-0"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Cricket Specialty Information -->
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="cricketBat" [size]="16" class="text-green-600"></app-icon> Cricket Attributes
-          </h3>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Primary Role *</label>
-              <select
-                [(ngModel)]="role"
-                name="role"
-                required
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="Batter">Batter</option>
-                <option value="Bowler">Bowler</option>
-                <option value="All-rounder">All-rounder</option>
-                <option value="Wicketkeeper">Wicketkeeper</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Batting Style</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Batting Style</label>
               <select
                 [(ngModel)]="battingStyle"
                 name="battingStyle"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium"
               >
-                <option value="Right-handed">Right-handed (RHB)</option>
-                <option value="Left-handed">Left-handed (LHB)</option>
+                <option value="Right-handed">Right-handed</option>
+                <option value="Left-handed">Left-handed</option>
               </select>
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Bowling Style</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Bowling Style</label>
               <select
                 [(ngModel)]="bowlingStyle"
                 name="bowlingStyle"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium"
               >
                 <option value="Right-arm fast">Right-arm fast</option>
                 <option value="Right-arm medium">Right-arm medium</option>
@@ -174,75 +170,79 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/ava
                 <option value="Left-arm fast">Left-arm fast</option>
                 <option value="Left-arm medium">Left-arm medium</option>
                 <option value="Left-arm spin">Left-arm spin</option>
-                <option value="None">None (Pure Batter)</option>
+                <option value="None">None</option>
               </select>
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Jersey Number</label>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Date of Birth</label>
               <input
-                type="number"
-                [(ngModel)]="jerseyNumber"
-                name="jerseyNumber"
-                min="1"
-                max="99"
-                placeholder="e.g. 18, 45, 7"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
+                type="date"
+                [(ngModel)]="dateOfBirth"
+                name="dateOfBirth"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium"
               />
             </div>
-          </div>
-        </div>
 
-        <!-- Team & Leadership Assignments -->
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="shield" [size]="16" class="text-green-600"></app-icon> Team Assignment
-          </h3>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Assigned Team</label>
-              <select
-                [(ngModel)]="teamId"
-                name="teamId"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="">Independent / Free Agent</option>
-                <option *ngFor="let t of teams" [value]="t.id">
-                  {{ t.name }} ({{ t.city }})
-                </option>
-              </select>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Email</label>
+              <input
+                type="email"
+                [(ngModel)]="email"
+                name="email"
+                placeholder="player@scoreview.io"
+                class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium"
+              />
             </div>
 
-            <div class="flex items-center gap-4 pt-6">
-              <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                <input type="checkbox" [(ngModel)]="isCaptain" name="isCaptain" class="w-4 h-4 text-green-600 rounded" />
-                Captain
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                <input type="checkbox" [(ngModel)]="isViceCaptain" name="isViceCaptain" class="w-4 h-4 text-blue-600 rounded" />
-                Vice-Captain
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                <input type="checkbox" [(ngModel)]="isWicketKeeper" name="isWicketKeeper" class="w-4 h-4 text-purple-600 rounded" />
-                Keeper
-              </label>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-600 mb-1">Photo URL</label>
+              <div class="flex items-center gap-3">
+                <input
+                  type="url"
+                  [(ngModel)]="photoUrl"
+                  name="photoUrl"
+                  placeholder="https://... (optional)"
+                  class="flex-1 px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium"
+                />
+                <img
+                  [src]="photoUrl || avatar(fullName || 'Player', '#0f172a')"
+                  (error)="onImgError($event, fullName || 'Player', '#0f172a')"
+                  alt="Preview"
+                  class="w-9 h-9 rounded-xl object-cover ring-1 ring-slate-200 shrink-0"
+                />
+              </div>
             </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1">
+            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+              <input type="checkbox" [(ngModel)]="isCaptain" name="isCaptain" class="w-4 h-4 text-green-600 rounded" />
+              Captain
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+              <input type="checkbox" [(ngModel)]="isViceCaptain" name="isViceCaptain" class="w-4 h-4 text-blue-600 rounded" />
+              Vice-Captain
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+              <input type="checkbox" [(ngModel)]="isWicketKeeper" name="isWicketKeeper" class="w-4 h-4 text-purple-600 rounded" />
+              Keeper
+            </label>
           </div>
         </div>
 
-        <!-- Buttons -->
-        <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
+        <!-- Actions -->
+        <div class="pt-3 flex items-center gap-3">
           <a
             routerLink="/players"
-            class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs sm:text-sm hover:bg-slate-50 transition-colors"
+            class="px-5 py-3 rounded-2xl border border-slate-200 text-slate-600 font-bold text-sm hover:bg-slate-50 transition-colors"
           >
             Cancel
           </a>
           <button
             type="submit"
-            [disabled]="loading() || !fullName || !city"
-            class="px-6 py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-green-600/25 transition-all disabled:opacity-50"
+            [disabled]="loading() || !fullName.trim()"
+            class="flex-1 py-3.5 rounded-2xl bg-green-600 hover:bg-green-700 text-white font-black text-sm sm:text-base shadow-md shadow-green-600/25 transition-all disabled:opacity-45"
           >
             {{ loading() ? 'Saving...' : (isEditMode() ? 'Update Player' : 'Save Player') }}
           </button>
@@ -262,7 +262,15 @@ export class PlayerCreateComponent implements OnInit {
 
   readonly isEditMode = signal(false);
   readonly loading = signal(false);
+  readonly showMore = signal(false);
   playerId: string | null = null;
+
+  readonly roleOptions: { label: string; value: PlayerRole }[] = [
+    { label: 'Batter', value: 'Batter' },
+    { label: 'Bowler', value: 'Bowler' },
+    { label: 'All-rounder', value: 'All-rounder' },
+    { label: 'Keeper', value: 'Wicketkeeper' }
+  ];
 
   fullName = '';
   photoUrl = '';
@@ -284,6 +292,12 @@ export class PlayerCreateComponent implements OnInit {
 
   ngOnInit(): void {
     this.teams = this.teamService.teams();
+    if (this.teams.length === 0) {
+      this.teamService.getTeams().subscribe({
+        next: (list) => (this.teams = list),
+        error: () => {}
+      });
+    }
     this.playerId = this.route.snapshot.paramMap.get('id');
 
     // Pre-fill query params if coming from team screen
@@ -317,17 +331,17 @@ export class PlayerCreateComponent implements OnInit {
   }
 
   onSubmit(): void {
-    if (!this.fullName || !this.city) return;
+    if (!this.fullName.trim()) return;
 
     this.loading.set(true);
     const selectedTeamObj = this.teams.find((t) => t.id === this.teamId);
 
     const payload: Partial<Player> = {
-      fullName: this.fullName,
+      fullName: this.fullName.trim(),
       photoUrl: this.photoUrl,
       dateOfBirth: this.dateOfBirth,
       gender: this.gender,
-      city: this.city,
+      city: this.city.trim() || 'Chennai',
       mobile: this.mobile,
       email: this.email,
       role: this.role,

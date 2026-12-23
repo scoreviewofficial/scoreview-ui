@@ -17,6 +17,8 @@ export interface BackendTeamDto {
   contactPerson: string;
   contactMobile: string;
   contactEmail?: string | null;
+  teamColor?: string | null;
+  jerseyColor?: string | null;
   isActive: boolean;
 }
 
@@ -51,6 +53,28 @@ export class TeamService {
 
   readonly teams = this.storage.teams;
 
+  private readonly colorsStorageKey = 'cricket_team_colors';
+
+  private readSavedColors(): Record<string, string> {
+    if (typeof localStorage === 'undefined') return {};
+    try {
+      return JSON.parse(localStorage.getItem(this.colorsStorageKey) || '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  private saveTeamColor(teamId: string, color?: string | null): void {
+    if (!teamId || !color || typeof localStorage === 'undefined') return;
+    try {
+      const mapColors = this.readSavedColors();
+      mapColors[teamId] = color;
+      localStorage.setItem(this.colorsStorageKey, JSON.stringify(mapColors));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   private mapTeam(dto: BackendTeamDto, roster: BackendTeamPlayerDto[] = []): Team {
     const teamRoster = roster.filter((r) => r.teamId === dto.id && r.isActive);
     const captain = teamRoster.find((r) => r.isCaptain);
@@ -64,11 +88,14 @@ export class TeamService {
         .slice(0, 4) ||
       'TM';
 
+    const savedColor = this.readSavedColors()[dto.id];
+    const teamColor = dto.teamColor || dto.jerseyColor || savedColor || '#16a34a';
+
     return {
       id: dto.id,
       name: dto.name,
       shortName,
-      logoUrl: dto.logo || getAvatarDataUrl(shortName, '#16a34a'),
+      logoUrl: dto.logo || getAvatarDataUrl(shortName, teamColor),
       city: dto.city || 'Chennai',
       state: '',
       country: 'India',
@@ -78,7 +105,7 @@ export class TeamService {
       captainName: captain?.playerName,
       coachName: dto.contactPerson || '',
       contactNumber: dto.contactMobile || '',
-      teamColor: '#16A34A',
+      teamColor,
       homeGround: '',
       playerIds: teamRoster.map((r) => r.playerId),
       stats: {
@@ -203,10 +230,12 @@ export class TeamService {
       contactPerson: payload.coachName || payload.captainName || payload.name || 'Manager',
       contactMobile: payload.contactNumber || '9876543210',
       contactEmail: null,
+      teamColor: payload.teamColor || '#16a34a',
     };
 
     return this.http.post(API_ENDPOINTS.TEAMS.BASE, req, { responseType: 'text' }).pipe(
       map((idText) => idText.replace(/"/g, '').trim()),
+      tap((id) => this.saveTeamColor(id, req.teamColor)),
       switchMap((id) =>
         this.getTeamById(id).pipe(
           map(
@@ -221,6 +250,7 @@ export class TeamService {
                 city: req.city,
                 contactPerson: req.contactPerson,
                 contactMobile: req.contactMobile,
+                teamColor: req.teamColor,
                 isActive: true,
               })
           )
@@ -243,9 +273,11 @@ export class TeamService {
       city: updates.city ?? existing?.city ?? 'Chennai',
       contactPerson: updates.coachName ?? existing?.coachName ?? 'Manager',
       contactMobile: updates.contactNumber ?? existing?.contactNumber ?? '9876543210',
+      teamColor: updates.teamColor ?? existing?.teamColor ?? '#16a34a',
       contactEmail: null,
     };
 
+    this.saveTeamColor(id, req.teamColor);
     return this.http.put(API_ENDPOINTS.TEAMS.BY_ID(id), req, { responseType: 'text' }).pipe(
       switchMap(() =>
         this.getTeamById(id).pipe(

@@ -102,8 +102,8 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../../shared/utils/ava
                   class="flex-1 px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
                 />
                 <img
-                  [src]="logoUrl || avatar(shortName || name || 'Team', '#16a34a')"
-                  (error)="onImgError($event, shortName || name || 'Team', '#16a34a')"
+                  [src]="logoUrl || avatar(shortName || name || 'Team', teamColor)"
+                  (error)="onImgError($event, shortName || name || 'Team', teamColor)"
                   alt="Preview"
                   class="w-10 h-10 rounded-xl object-cover ring-2 ring-slate-200 shrink-0"
                 />
@@ -293,7 +293,10 @@ export class TeamCreateComponent implements OnInit {
         if (team) {
           this.name = team.name;
           this.shortName = team.shortName;
-          this.logoUrl = team.logoUrl || '';
+          this.logoUrl =
+            team.logoUrl && !team.logoUrl.startsWith('data:image/svg+xml')
+              ? team.logoUrl
+              : '';
           this.city = team.city;
           this.state = team.state || '';
           this.country = team.country || 'India';
