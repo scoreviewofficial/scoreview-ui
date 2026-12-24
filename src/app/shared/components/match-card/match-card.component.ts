@@ -207,7 +207,7 @@ export class MatchCardComponent {
     } else {
       const inn1 = this.match.innings[0];
       const crr = inn1.overs > 0 ? (inn1.totalRuns / (inn1.legalBalls / 6)).toFixed(2) : '0.00';
-      return `CRR: ${crr} &bull; ${inn1.battingTeamName} batting first`;
+      return `CRR: ${crr} • ${inn1.battingTeamName} batting first`;
     }
   }
 }

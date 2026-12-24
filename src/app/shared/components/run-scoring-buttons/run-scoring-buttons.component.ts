@@ -332,34 +332,66 @@ import { ModalComponent } from '../modal/modal.component';
           </div>
         </div>
 
-        <!-- Next Batter Selection -->
-        <div>
-          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Incoming New Batter</label>
-          <select
-            [(ngModel)]="selectedNewBatterId"
-            class="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20"
+        <!-- Next Batter Selection (Visual Tap Cards) -->
+        <div class="pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-2">
+            <label class="flex items-center gap-1.5 text-xs font-black text-green-700 uppercase tracking-wider">
+              <img src="/images/cricket-bat.png" alt="Batter" class="w-4 h-4 object-contain" />
+              Choose Next Batter {{ availableBatters.length > 0 ? '*' : '' }}
+            </label>
+            <span *ngIf="selectedNewBatterId" class="text-[11px] font-bold text-green-600">Selected ✓</span>
+          </div>
+
+          <div
+            *ngIf="availableBatters.length > 0"
+            class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1"
           >
-            <option value="">Select Next Batter...</option>
-            <option *ngFor="let p of availableBatters" [value]="p.id">
-              {{ p.fullName }} ({{ p.role }})
-            </option>
-          </select>
+            <button
+              *ngFor="let p of availableBatters"
+              type="button"
+              (click)="selectedNewBatterId = p.id"
+              class="flex items-center gap-2.5 p-2.5 rounded-2xl border-2 text-left transition-all cursor-pointer active:scale-95"
+              [ngClass]="selectedNewBatterId === p.id
+                ? 'border-green-600 bg-green-50 text-green-900 shadow-xs'
+                : 'border-slate-200 bg-white hover:border-green-400 hover:bg-green-50/40 text-slate-800'"
+            >
+              <span
+                class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-black shrink-0"
+                [ngClass]="selectedNewBatterId === p.id ? 'bg-green-600 text-white' : 'bg-slate-800 text-white'"
+              >
+                {{ (p.fullName || 'P').slice(0, 2).toUpperCase() }}
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="font-extrabold text-xs text-slate-900 truncate">{{ p.fullName }}</p>
+                <p class="text-[10px] text-slate-500 truncate">{{ p.role }}</p>
+              </div>
+              <span *ngIf="selectedNewBatterId === p.id" class="text-green-600 font-black text-sm">✓</span>
+            </button>
+          </div>
+
+          <p
+            *ngIf="availableBatters.length === 0"
+            class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3"
+          >
+            No remaining batters available (all out / last wicket).
+          </p>
         </div>
 
         <div class="pt-2 flex justify-end gap-2">
           <button
             type="button"
             (click)="showWicketModal.set(false)"
-            class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs"
+            class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold text-xs cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
             (click)="confirmWicket()"
-            class="px-5 py-2 rounded-xl bg-red-600 text-white font-bold text-xs shadow-sm hover:bg-red-700"
+            [disabled]="availableBatters.length > 0 && !selectedNewBatterId"
+            class="px-5 py-2.5 rounded-xl bg-red-600 text-white font-extrabold text-xs shadow-sm hover:bg-red-700 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
           >
-            Confirm Wicket
+            Confirm Wicket & Continue →
           </button>
         </div>
       </div>
@@ -609,14 +641,23 @@ export class RunScoringButtonsComponent {
     const battingTeamId = this.currentInnings.battingTeamId;
     const xi =
       battingTeamId === this.match.teamAId ? this.match.playingXI.teamA : this.match.playingXI.teamB;
-    const dismissedIds = this.currentInnings.fallOfWickets.map((f) => f.playerId);
+    const dismissedIds = new Set([
+      ...this.currentInnings.fallOfWickets.map((f) => f.playerId),
+      ...this.currentInnings.battingScores.filter((b) => b.isOut).map((b) => b.playerId),
+    ]);
     const battingNowIds = [this.match.currentStrikerId, this.match.currentNonStrikerId];
 
-    return this.allPlayers.filter(
+    const teamBatters = this.allPlayers.filter(
       (p) =>
         (p.teamId === battingTeamId || xi.includes(p.id)) &&
-        !dismissedIds.includes(p.id) &&
+        !dismissedIds.has(p.id) &&
         !battingNowIds.includes(p.id)
+    );
+    if (teamBatters.length > 0) return teamBatters;
+
+    // Fallback if teamId mapping isn't hydrated yet
+    return this.allPlayers.filter(
+      (p) => !dismissedIds.has(p.id) && !battingNowIds.includes(p.id)
     );
   }
 

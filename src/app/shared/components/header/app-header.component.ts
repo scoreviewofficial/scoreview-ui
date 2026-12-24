@@ -25,9 +25,11 @@ import { getAvatarDataUrl, applyAvatarFallback } from '../../utils/avatar.util';
         </button>
 
         <div class="flex items-center gap-2 lg:hidden">
-          <div class="w-8 h-8 rounded-lg bg-green-600 flex items-center justify-center text-white font-bold shadow-xs">
-            <app-icon name="cricketBat" [size]="16"></app-icon>
-          </div>
+          <img
+            src="/images/scoreview-logo.png"
+            alt="ScoreView"
+            class="w-8 h-8 rounded-lg object-cover shadow-xs shrink-0"
+          />
           <span class="font-extrabold text-slate-900 tracking-tight text-lg">Score<span class="text-green-600">View</span></span>
         </div>
 

@@ -382,7 +382,7 @@ export class MatchService {
               }
 
               // Merge live striker / nonStriker stats
-              const battingList = [...inn.battingScores];
+              const battingList = inn.battingScores.map((b) => ({ ...b, isStriker: false }));
               const upsertBatter = (p: BackendLivePlayerStatsDto | null | undefined, isStriker: boolean) => {
                 if (!p?.playerId) return;
                 const mapped = {

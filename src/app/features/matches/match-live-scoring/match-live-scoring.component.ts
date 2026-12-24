@@ -1,5 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit, PLATFORM_ID, signal } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatchService } from '../../../core/services/match.service';
@@ -831,6 +831,7 @@ export class MatchLiveScoringComponent implements OnInit {
   private readonly playerService = inject(PlayerService);
   readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
+  private readonly platformId = inject(PLATFORM_ID);
   readonly avatar = getAvatarDataUrl;
   readonly onImgError = applyAvatarFallback;
 
@@ -918,7 +919,11 @@ export class MatchLiveScoringComponent implements OnInit {
     const m = this.match();
     if (!m) return [];
     const xi = teamId === m.teamAId ? m.playingXI.teamA : m.playingXI.teamB;
-    return this.allPlayers.filter((p) => p.teamId === teamId || xi.includes(p.id));
+    const filtered = this.allPlayers.filter((p) => p.teamId === teamId || xi.includes(p.id));
+    if (filtered.length > 0) return filtered;
+
+    // Fallback: if teamId mapping isn't hydrated yet, show any loaded players so user is never trapped
+    return this.allPlayers;
   }
 
   get currentBattingSquad(): Player[] {
@@ -941,6 +946,9 @@ export class MatchLiveScoringComponent implements OnInit {
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
+    if (isPlatformBrowser(this.platformId)) {
+      this.playerService.getPlayers().subscribe({ error: () => {} });
+    }
     if (id) {
       this.loadMatch(id);
     }
@@ -964,11 +972,25 @@ export class MatchLiveScoringComponent implements OnInit {
     if (!m.currentBowlerId) this.initBowlerId = '';
   }
 
-  openInitModal(): void {
-    this.initStrikerId = '';
-    this.initNonStrikerId = '';
-    this.initBowlerId = '';
-    this.openerPickTab.set('striker');
+  openInitModal(preserveExisting = false): void {
+    const m = this.match();
+    if (preserveExisting && m) {
+      this.initStrikerId = m.currentStrikerId || '';
+      this.initNonStrikerId = m.currentNonStrikerId || '';
+      this.initBowlerId = m.currentBowlerId || '';
+      if (!this.initStrikerId) {
+        this.openerPickTab.set('striker');
+      } else if (!this.initNonStrikerId) {
+        this.openerPickTab.set('non-striker');
+      } else {
+        this.openerPickTab.set('bowler');
+      }
+    } else {
+      this.initStrikerId = '';
+      this.initNonStrikerId = '';
+      this.initBowlerId = '';
+      this.openerPickTab.set('striker');
+    }
     this.playerService.getPlayers().subscribe({ error: () => {} });
     this.showInitModal.set(true);
   }
@@ -1094,6 +1116,17 @@ export class MatchLiveScoringComponent implements OnInit {
     if (!m) return;
     this.completedOverNumber = Math.floor(this.currentInnings.legalBalls / 6);
     this.lastBowlerId = m.currentBowlerId || '';
+    if (this.currentBowlingSquad.length === 0 && isPlatformBrowser(this.platformId)) {
+      this.playerService.getPlayers().subscribe({
+        next: () => {
+          if (!this.nextBowlerId) {
+            const c = this.currentBowlingSquad.find((b) => b.id !== this.lastBowlerId) || this.currentBowlingSquad[0];
+            this.nextBowlerId = c?.id || '';
+          }
+        },
+        error: () => {},
+      });
+    }
     const candidate = this.currentBowlingSquad.find((b) => b.id !== this.lastBowlerId) || this.currentBowlingSquad[0];
     this.nextBowlerId = candidate?.id || '';
     this.showNextBowlerModal.set(true);
@@ -1113,8 +1146,14 @@ export class MatchLiveScoringComponent implements OnInit {
   onRecordBall(payload: RecordBallPayload): void {
     const m = this.match();
     if (!m || !m.currentStrikerId || !m.currentNonStrikerId || !m.currentBowlerId) {
-      this.toast.show('Select opening batters & bowler first to record runs.', 'info');
-      this.openInitModal();
+      if (m && m.currentStrikerId && !m.currentNonStrikerId && m.currentBowlerId) {
+        this.toast.show('Please pick the Non-Striker to continue scoring.', 'info');
+      } else if (m && m.currentStrikerId && m.currentNonStrikerId && !m.currentBowlerId) {
+        this.toast.show('Please pick the Bowler to continue scoring.', 'info');
+      } else {
+        this.toast.show('Select opening batters & bowler first to record runs.', 'info');
+      }
+      this.openInitModal(true);
       return;
     }
 
@@ -1125,48 +1164,73 @@ export class MatchLiveScoringComponent implements OnInit {
       return;
     }
 
+    const prevMatchSnapshot = JSON.parse(JSON.stringify(m)) as Match;
     const prevInn = m.innings[m.currentInningsNumber - 1];
     const prevLegalBalls = prevInn.legalBalls;
     const prevBowlerId = m.currentBowlerId;
+    const prevBowlerConfirmed = this.nextOverBowlerConfirmed();
 
-    this.scoringService.recordBall(payload).subscribe({
-      next: (updatedMatch) => {
-        this.match.set(updatedMatch);
-        const updatedInn = updatedMatch.innings[updatedMatch.currentInningsNumber - 1];
-        const isLegalDelivered = updatedInn.legalBalls > prevLegalBalls;
-        if (isLegalDelivered) {
-          this.nextOverBowlerConfirmed.set(false);
+    const applyLocalEffects = (updatedMatch: Match) => {
+      this.match.set(updatedMatch);
+      const updatedInn = updatedMatch.innings[updatedMatch.currentInningsNumber - 1];
+      const isLegalDelivered = updatedInn.legalBalls > prevLegalBalls;
+      if (isLegalDelivered) {
+        this.nextOverBowlerConfirmed.set(false);
+      }
+
+      if (payload.isWicket) {
+        this.toast.show('WICKET recorded!', 'error');
+      } else if (payload.isBoundarySix || payload.runsBat === 6) {
+        this.toast.show('SIX! Massive hit!', 'success');
+      } else if (payload.isBoundaryFour || payload.runsBat === 4) {
+        this.toast.show('FOUR! Pierced the gap!', 'success');
+      }
+
+      if (updatedMatch.status === 'Completed' || updatedMatch.status === 'Innings Break' || updatedMatch.status === 'Abandoned') {
+        this.showNextBowlerModal.set(false);
+      }
+
+      const overJustFinished =
+        isLegalDelivered &&
+        updatedInn.legalBalls % 6 === 0 &&
+        !updatedInn.isCompleted &&
+        updatedMatch.status === 'Live';
+
+      if (overJustFinished) {
+        this.completedOverNumber = Math.floor(updatedInn.legalBalls / 6);
+        this.lastBowlerId = prevBowlerId || '';
+        if (this.currentBowlingSquad.length === 0 && isPlatformBrowser(this.platformId)) {
+          this.playerService.getPlayers().subscribe({
+            next: () => {
+              if (!this.nextBowlerId) {
+                const c = this.currentBowlingSquad.find((b) => b.id !== this.lastBowlerId) || this.currentBowlingSquad[0];
+                this.nextBowlerId = c?.id || '';
+              }
+            },
+            error: () => {},
+          });
         }
+        const nextCandidate =
+          this.currentBowlingSquad.find((b) => b.id !== this.lastBowlerId) || this.currentBowlingSquad[0];
+        this.nextBowlerId = nextCandidate?.id || '';
+        this.showNextBowlerModal.set(true);
+      }
+    };
 
-        if (payload.isWicket) {
-          this.toast.show('WICKET recorded!', 'error');
-        } else if (payload.isBoundarySix || payload.runsBat === 6) {
-          this.toast.show('SIX! Massive hit!', 'success');
-        } else if (payload.isBoundaryFour || payload.runsBat === 4) {
-          this.toast.show('FOUR! Pierced the gap!', 'success');
-        }
-
-        if (updatedMatch.status === 'Completed' || updatedMatch.status === 'Innings Break' || updatedMatch.status === 'Abandoned') {
-          this.showNextBowlerModal.set(false);
-        }
-
-        const overJustFinished =
-          isLegalDelivered &&
-          updatedInn.legalBalls % 6 === 0 &&
-          !updatedInn.isCompleted &&
-          updatedMatch.status === 'Live';
-
-        if (overJustFinished) {
-          this.completedOverNumber = Math.floor(updatedInn.legalBalls / 6);
-          this.lastBowlerId = prevBowlerId || '';
-          const nextCandidate =
-            this.currentBowlingSquad.find((b) => b.id !== this.lastBowlerId) || this.currentBowlingSquad[0];
-          this.nextBowlerId = nextCandidate?.id || '';
-          this.showNextBowlerModal.set(true);
-        }
+    this.scoringService.recordBall(payload, applyLocalEffects, m).subscribe({
+      next: (reconciledMatch) => {
+        // Silently reconcile UI with server's authoritative scoreboard response
+        this.match.set(reconciledMatch);
       },
       error: (err) => {
-        this.toast.show(err.message || 'Error recording ball', 'error');
+        // Roll back optimistic UI on API failure
+        this.match.set(prevMatchSnapshot);
+        this.nextOverBowlerConfirmed.set(prevBowlerConfirmed);
+        this.showNextBowlerModal.set(false);
+        this.toast.show(
+          err?.error?.message || err?.error?.exception || 'Failed to save ball. Score reverted.',
+          'error'
+        );
       }
     });
   }

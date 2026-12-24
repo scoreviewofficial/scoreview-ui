@@ -31,249 +31,264 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
       </div>
 
       <form (ngSubmit)="onSubmit(false)" class="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
-        <!-- Section 1: Match Identity & Teams -->
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="activity" [size]="16" class="text-green-600"></app-icon> Teams & Tournament
-          </h3>
+        <!-- Required Fields Only (Simple & Fast) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Team A (Host) *</label>
+            <select
+              [(ngModel)]="teamAId"
+              (ngModelChange)="onTeamAChange()"
+              name="teamAId"
+              required
+              class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium text-slate-900 cursor-pointer"
+            >
+              <option value="">Select Team A...</option>
+              <option *ngFor="let t of availableTeams" [value]="t.id" [disabled]="t.id === teamBId">
+                {{ t.name }} ({{ t.shortName }})
+              </option>
+            </select>
+          </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tournament / Series</label>
-              <select
-                [(ngModel)]="tournamentId"
-                (ngModelChange)="onTournamentChange($event)"
-                name="tournamentId"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="">Friendly / Bilateral Series (No Tournament)</option>
-                <option *ngFor="let tour of tournaments" [value]="tour.id">
-                  {{ tour.name }} ({{ tour.format }})
-                </option>
-              </select>
-            </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Team B (Visitor) *</label>
+            <select
+              [(ngModel)]="teamBId"
+              (ngModelChange)="onTeamBChange()"
+              name="teamBId"
+              required
+              class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium text-slate-900 cursor-pointer"
+            >
+              <option value="">Select Team B...</option>
+              <option *ngFor="let t of availableTeams" [value]="t.id" [disabled]="t.id === teamAId">
+                {{ t.name }} ({{ t.shortName }})
+              </option>
+            </select>
+          </div>
 
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Team A (Host) *</label>
-              <select
-                [(ngModel)]="teamAId"
-                (ngModelChange)="onTeamAChange()"
-                name="teamAId"
-                required
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="">Select Team A...</option>
-                <option *ngFor="let t of availableTeams" [value]="t.id" [disabled]="t.id === teamBId">
-                  {{ t.name }} ({{ t.shortName }})
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Team B (Visitor) *</label>
-              <select
-                [(ngModel)]="teamBId"
-                (ngModelChange)="onTeamBChange()"
-                name="teamBId"
-                required
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="">Select Team B...</option>
-                <option *ngFor="let t of availableTeams" [value]="t.id" [disabled]="t.id === teamAId">
-                  {{ t.name }} ({{ t.shortName }})
-                </option>
-              </select>
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Match Title</label>
-              <input
-                type="text"
-                [(ngModel)]="title"
-                name="title"
-                placeholder="Auto-generated e.g. Team A vs Team B"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Venue / Ground *</label>
+            <input
+              type="text"
+              [(ngModel)]="venue"
+              name="venue"
+              required
+              placeholder="e.g. City Cricket Ground"
+              class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium text-slate-900"
+            />
           </div>
         </div>
 
-        <!-- Section 2: Date, Time & Venue -->
+        <!-- Optional Details Toggle -->
         <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="calendar" [size]="16" class="text-green-600"></app-icon> Date, Time & Venue
-          </h3>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Date *</label>
-              <input
-                type="date"
-                [(ngModel)]="scheduledDate"
-                name="scheduledDate"
-                required
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Time *</label>
-              <input
-                type="time"
-                [(ngModel)]="scheduledTime"
-                name="scheduledTime"
-                required
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Venue *</label>
-              <input
-                type="text"
-                [(ngModel)]="venue"
-                name="venue"
-                required
-                placeholder="e.g. Wankhede Stadium"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-          </div>
+          <button
+            type="button"
+            (click)="showMoreDetails.set(!showMoreDetails())"
+            class="inline-flex items-center gap-2 text-xs font-extrabold text-green-700 hover:text-green-800 bg-green-50 hover:bg-green-100 border border-green-200 px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+          >
+            <span>{{ showMoreDetails() ? '− Hide optional details' : '+ More details (optional)' }}</span>
+          </button>
         </div>
 
-        <!-- Section 3: Match Format & Rules -->
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="settings" [size]="16" class="text-green-600"></app-icon> Format & Rules
-          </h3>
+        <!-- Collapsible Optional Sections -->
+        <div *ngIf="showMoreDetails()" class="space-y-6 pt-2 border-t border-slate-100">
+          <!-- Tournament & Title -->
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <app-icon name="activity" [size]="16" class="text-green-600"></app-icon> Tournament & Title
+            </h3>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Format</label>
-              <select
-                [(ngModel)]="format"
-                (ngModelChange)="onFormatChange($event)"
-                name="format"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="T10">T10</option>
-                <option value="T20">T20</option>
-                <option value="T30">T30</option>
-                <option value="T40">T40</option>
-                <option value="T50">T50</option>
-                <option value="Custom">Custom</option>
-              </select>
-            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tournament / Series</label>
+                <select
+                  [(ngModel)]="tournamentId"
+                  (ngModelChange)="onTournamentChange($event)"
+                  name="tournamentId"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="">Friendly / Bilateral Series (No Tournament)</option>
+                  <option *ngFor="let tour of tournaments" [value]="tour.id">
+                    {{ tour.name }} ({{ tour.format }})
+                  </option>
+                </select>
+              </div>
 
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Total Overs</label>
-              <input
-                type="number"
-                [(ngModel)]="totalOvers"
-                (ngModelChange)="maxOversPerBowler = Math.ceil($event / 5)"
-                name="totalOvers"
-                min="1"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Max Overs / Bowler</label>
-              <input
-                type="number"
-                [(ngModel)]="maxOversPerBowler"
-                name="maxOversPerBowler"
-                min="1"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Ball Type</label>
-              <select
-                [(ngModel)]="ballType"
-                name="ballType"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="Leather">Leather</option>
-                <option value="Tennis">Tennis</option>
-                <option value="Synthetic">Synthetic</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Section 4: Toss -->
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="cricketBall" [size]="16" class="text-amber-500"></app-icon> Toss Conduct
-          </h3>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Toss Winner</label>
-              <select
-                [(ngModel)]="tossWinnerId"
-                name="tossWinnerId"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="">Conduct toss later...</option>
-                <option *ngIf="teamAId" [value]="teamAId">Team A: {{ getTeamName(teamAId) }}</option>
-                <option *ngIf="teamBId" [value]="teamBId">Team B: {{ getTeamName(teamBId) }}</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Elected To</label>
-              <select
-                [(ngModel)]="tossDecision"
-                name="tossDecision"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="bat">Bat First</option>
-                <option value="bowl">Bowl First</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- Section 5: Playing XI Squad Selection -->
-        <div *ngIf="teamAId && teamBId" class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
-          <!-- Team A Playing XI -->
-          <div class="bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-2">
-            <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">
-              {{ getTeamName(teamAId) }} Squad ({{ teamAPlayers.length }} Selected)
-            </h4>
-            <div class="max-h-48 overflow-y-auto space-y-1">
-              <label *ngFor="let p of getSquad(teamAId)" class="flex items-center gap-2 p-1.5 hover:bg-white rounded-lg text-xs cursor-pointer">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Match Title</label>
                 <input
-                  type="checkbox"
-                  [checked]="teamAPlayers.includes(p.id)"
-                  (change)="togglePlayer(teamAPlayers, p.id)"
-                  class="w-3.5 h-3.5 text-green-600 rounded"
+                  type="text"
+                  [(ngModel)]="title"
+                  name="title"
+                  placeholder="Auto-generated e.g. Team A vs Team B"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
                 />
-                <span class="font-semibold text-slate-800">{{ p.fullName }}</span>
-                <span class="text-[10px] text-slate-400">({{ p.role }})</span>
-              </label>
+              </div>
             </div>
           </div>
 
-          <!-- Team B Playing XI -->
-          <div class="bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-2">
-            <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">
-              {{ getTeamName(teamBId) }} Squad ({{ teamBPlayers.length }} Selected)
-            </h4>
-            <div class="max-h-48 overflow-y-auto space-y-1">
-              <label *ngFor="let p of getSquad(teamBId)" class="flex items-center gap-2 p-1.5 hover:bg-white rounded-lg text-xs cursor-pointer">
+          <!-- Date & Time -->
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <app-icon name="calendar" [size]="16" class="text-green-600"></app-icon> Date & Time
+            </h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Date</label>
                 <input
-                  type="checkbox"
-                  [checked]="teamBPlayers.includes(p.id)"
-                  (change)="togglePlayer(teamBPlayers, p.id)"
-                  class="w-3.5 h-3.5 text-green-600 rounded"
+                  type="date"
+                  [(ngModel)]="scheduledDate"
+                  name="scheduledDate"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
                 />
-                <span class="font-semibold text-slate-800">{{ p.fullName }}</span>
-                <span class="text-[10px] text-slate-400">({{ p.role }})</span>
-              </label>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Time</label>
+                <input
+                  type="time"
+                  [(ngModel)]="scheduledTime"
+                  name="scheduledTime"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Match Format & Rules -->
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <app-icon name="settings" [size]="16" class="text-green-600"></app-icon> Format & Rules
+            </h3>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Format</label>
+                <select
+                  [(ngModel)]="format"
+                  (ngModelChange)="onFormatChange($event)"
+                  name="format"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="T10">T10</option>
+                  <option value="T20">T20</option>
+                  <option value="T30">T30</option>
+                  <option value="T40">T40</option>
+                  <option value="T50">T50</option>
+                  <option value="Custom">Custom</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Total Overs</label>
+                <input
+                  type="number"
+                  [(ngModel)]="totalOvers"
+                  (ngModelChange)="maxOversPerBowler = Math.ceil($event / 5)"
+                  name="totalOvers"
+                  min="1"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Max Overs / Bowler</label>
+                <input
+                  type="number"
+                  [(ngModel)]="maxOversPerBowler"
+                  name="maxOversPerBowler"
+                  min="1"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Ball Type</label>
+                <select
+                  [(ngModel)]="ballType"
+                  name="ballType"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="Leather">Leather</option>
+                  <option value="Tennis">Tennis</option>
+                  <option value="Synthetic">Synthetic</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Toss -->
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <app-icon name="cricketBall" [size]="16" class="text-amber-500"></app-icon> Toss Conduct
+            </h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Toss Winner</label>
+                <select
+                  [(ngModel)]="tossWinnerId"
+                  name="tossWinnerId"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="">Conduct toss later...</option>
+                  <option *ngIf="teamAId" [value]="teamAId">Team A: {{ getTeamName(teamAId) }}</option>
+                  <option *ngIf="teamBId" [value]="teamBId">Team B: {{ getTeamName(teamBId) }}</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Elected To</label>
+                <select
+                  [(ngModel)]="tossDecision"
+                  name="tossDecision"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="bat">Bat First</option>
+                  <option value="bowl">Bowl First</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Playing XI Squad Selection -->
+          <div *ngIf="teamAId && teamBId" class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
+            <!-- Team A Playing XI -->
+            <div class="bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-2">
+              <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">
+                {{ getTeamName(teamAId) }} Squad ({{ teamAPlayers.length }} Selected)
+              </h4>
+              <div class="max-h-48 overflow-y-auto space-y-1">
+                <label *ngFor="let p of getSquad(teamAId)" class="flex items-center gap-2 p-1.5 hover:bg-white rounded-lg text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    [checked]="teamAPlayers.includes(p.id)"
+                    (change)="togglePlayer(teamAPlayers, p.id)"
+                    class="w-3.5 h-3.5 text-green-600 rounded"
+                  />
+                  <span class="font-semibold text-slate-800">{{ p.fullName }}</span>
+                  <span class="text-[10px] text-slate-400">({{ p.role }})</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Team B Playing XI -->
+            <div class="bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-2">
+              <h4 class="font-extrabold text-xs text-slate-900 uppercase tracking-wider">
+                {{ getTeamName(teamBId) }} Squad ({{ teamBPlayers.length }} Selected)
+              </h4>
+              <div class="max-h-48 overflow-y-auto space-y-1">
+                <label *ngFor="let p of getSquad(teamBId)" class="flex items-center gap-2 p-1.5 hover:bg-white rounded-lg text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    [checked]="teamBPlayers.includes(p.id)"
+                    (change)="togglePlayer(teamBPlayers, p.id)"
+                    class="w-3.5 h-3.5 text-green-600 rounded"
+                  />
+                  <span class="font-semibold text-slate-800">{{ p.fullName }}</span>
+                  <span class="text-[10px] text-slate-400">({{ p.role }})</span>
+                </label>
+              </div>
             </div>
           </div>
         </div>
@@ -288,16 +303,16 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           </a>
           <button
             type="submit"
-            [disabled]="loading() || !teamAId || !teamBId || !venue"
-            class="px-5 py-2.5 rounded-xl border border-green-600 text-green-700 font-extrabold text-xs sm:text-sm hover:bg-green-50 transition-colors"
+            [disabled]="loading() || !teamAId || !teamBId || !venue.trim()"
+            class="px-5 py-2.5 rounded-xl border border-green-600 text-green-700 font-extrabold text-xs sm:text-sm hover:bg-green-50 transition-colors disabled:opacity-50"
           >
             Schedule Match
           </button>
           <button
             type="button"
             (click)="onSubmit(true)"
-            [disabled]="loading() || !teamAId || !teamBId || !venue"
-            class="px-6 py-2.5 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-green-600/25 transition-all flex items-center gap-2"
+            [disabled]="loading() || !teamAId || !teamBId || !venue.trim()"
+            class="px-6 py-2.5 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-green-600/25 transition-all flex items-center gap-2 disabled:opacity-50"
           >
             <app-icon name="cricketBat" [size]="16"></app-icon> Start Live Scoring
           </button>
@@ -318,6 +333,7 @@ export class MatchCreateComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly loading = signal(false);
+  readonly showMoreDetails = signal(false);
 
   title = '';
   tournamentId = '';

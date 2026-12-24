@@ -14,8 +14,9 @@ import {
 } from '../models/scoring.model';
 import { Player } from '../models/player.model';
 import { PointsTableEntry, Tournament } from '../models/tournament.model';
-import { Observable, of } from 'rxjs';
-import { catchError, delay, map } from 'rxjs/operators';
+import { Observable, of, throwError } from 'rxjs';
+import { catchError, delay, map, switchMap } from 'rxjs/operators';
+import type { BackendScoreboardDto } from './match.service';
 
 export interface RecordBallPayload {
   matchId: string;
@@ -61,13 +62,32 @@ export class ScoringService {
     return overs * 6 + balls;
   }
 
-  recordBall(payload: RecordBallPayload): Observable<Match> {
-    const allMatches = this.storage.matches();
-    const matchIndex = allMatches.findIndex((m) => m.id === payload.matchId);
-    if (matchIndex === -1) throw new Error('Match not found');
+  recordBall(
+    payload: RecordBallPayload,
+    onOptimistic?: (optimisticMatch: Match) => void,
+    fallbackMatch?: Match
+  ): Observable<Match> {
+    const allMatches = [...this.storage.matches()];
+    let matchIndex = allMatches.findIndex((m) => m.id === payload.matchId);
+    if (matchIndex === -1 && fallbackMatch) {
+      allMatches.push(JSON.parse(JSON.stringify(fallbackMatch)) as Match);
+      matchIndex = allMatches.length - 1;
+      this.storage.saveMatches(allMatches);
+    }
+    if (matchIndex === -1) {
+      return throwError(() => new Error('Match not found. Please refresh the page.'));
+    }
+
+    // Keep clean rollback snapshot before applying optimistic local update
+    const rollbackSnapshot = JSON.parse(JSON.stringify(allMatches[matchIndex])) as Match;
 
     // Clone match (keeping each ball's own 1-level snapshot intact for multi-ball undo)
     const match = JSON.parse(JSON.stringify(allMatches[matchIndex])) as Match;
+    if (fallbackMatch) {
+      match.currentStrikerId = match.currentStrikerId || fallbackMatch.currentStrikerId;
+      match.currentNonStrikerId = match.currentNonStrikerId || fallbackMatch.currentNonStrikerId;
+      match.currentBowlerId = match.currentBowlerId || fallbackMatch.currentBowlerId;
+    }
     const inningsIndex = match.currentInningsNumber - 1;
     const currentInnings = match.innings[inningsIndex];
 
@@ -92,14 +112,29 @@ export class ScoringService {
       payload.extraType !== 'penalty';
     const totalRunsThisBall = payload.runsBat + payload.runsExtra;
 
-    // Resolve Player references
+    // Resolve Player references (fallback to scorecard names if storage.players() is stale/empty after idle/refresh)
     const allPlayers = this.storage.players();
-    const striker = allPlayers.find((p) => p.id === match.currentStrikerId);
-    const nonStriker = allPlayers.find((p) => p.id === match.currentNonStrikerId);
-    const bowler = allPlayers.find((p) => p.id === match.currentBowlerId);
+    const resolvePlayer = (id: string | undefined, role: 'batter' | 'bowler'): Player | null => {
+      if (!id) return null;
+      const found = allPlayers.find((p) => p.id === id);
+      if (found) return found;
+      const fromCard =
+        role === 'batter'
+          ? currentInnings.battingScores.find((b) => b.playerId === id)?.playerName
+          : currentInnings.bowlingScores.find((b) => b.playerId === id)?.playerName;
+      return {
+        id,
+        fullName: fromCard || (role === 'batter' ? 'Batter' : 'Bowler'),
+        role: role === 'bowler' ? 'Bowler' : 'Batsman',
+      } as Player;
+    };
+
+    const striker = resolvePlayer(match.currentStrikerId, 'batter');
+    const nonStriker = resolvePlayer(match.currentNonStrikerId, 'batter');
+    const bowler = resolvePlayer(match.currentBowlerId, 'bowler');
 
     if (!striker || !nonStriker || !bowler) {
-      throw new Error('Striker, Non-striker or Bowler is not selected.');
+      return throwError(() => new Error('Striker, Non-striker or Bowler is not selected.'));
     }
 
     // Ensure batting scorecard entries exist
@@ -483,9 +518,10 @@ export class ScoringService {
       }
     }
 
-    // Save locally immediately for responsive scoring UI and sync to backend API
+    // Save locally immediately and push optimistic UI update before network completes
     allMatches[matchIndex] = match;
     this.storage.saveMatches(allMatches);
+    onOptimistic?.(match);
 
     // If this ball ended the innings or completed the match, persist the new status to the backend
     if (match.status === 'Innings Break' || match.status === 'Completed') {
@@ -511,10 +547,119 @@ export class ScoringService {
       autoGenerateCommentary: !payload.customCommentary
     };
 
-    return this.http.post(API_ENDPOINTS.LIVE_SCORE.RECORD_BALL, apiPayload).pipe(
-      map(() => match),
-      catchError(() => of(match))
+    return this.http.post<any>(API_ENDPOINTS.LIVE_SCORE.RECORD_BALL, apiPayload).pipe(
+      switchMap((res) => {
+        // Use scoreboard returned by record-ball if present, otherwise fetch latest scoreboard to reconcile
+        const returnedSb: BackendScoreboardDto | null =
+          res && typeof res === 'object' && ('totalRuns' in res || 'striker' in res || 'innings' in res)
+            ? (res as BackendScoreboardDto)
+            : res?.scoreboard || null;
+        if (returnedSb) {
+          return of(this.reconcileWithScoreboard(match, returnedSb));
+        }
+        return this.http.get<BackendScoreboardDto>(API_ENDPOINTS.LIVE_SCORE.SCOREBOARD(payload.matchId)).pipe(
+          map((sb) => (sb ? this.reconcileWithScoreboard(match, sb) : match)),
+          catchError(() => of(match))
+        );
+      }),
+      catchError((err) => {
+        // Roll back local match state so UI matches server on failure
+        const currentAll = this.storage.matches();
+        const idx = currentAll.findIndex((m) => m.id === payload.matchId);
+        if (idx >= 0) {
+          currentAll[idx] = rollbackSnapshot;
+          this.storage.saveMatches(currentAll);
+        }
+        return throwError(() => err);
+      })
     );
+  }
+
+  private reconcileWithScoreboard(localMatch: Match, sb: BackendScoreboardDto): Match {
+    const reconciled = JSON.parse(JSON.stringify(localMatch)) as Match;
+    const innIdx = reconciled.currentInningsNumber - 1;
+    const inn = reconciled.innings[innIdx];
+    if (!inn) return localMatch;
+
+    if (typeof sb.totalRuns === 'number') inn.totalRuns = sb.totalRuns;
+    if (typeof sb.totalWickets === 'number') inn.wickets = sb.totalWickets;
+    if (typeof sb.currentOvers === 'number') {
+      inn.overs = sb.currentOvers;
+      inn.legalBalls = this.oversToBalls(sb.currentOvers);
+    }
+    if (typeof sb.extrasTotal === 'number') inn.extras.total = sb.extrasTotal;
+
+    // Sync striker / nonStriker (auto-swapped on server for odd runs & end-of-over)
+    if (sb.striker?.playerId) {
+      reconciled.currentStrikerId = sb.striker.playerId;
+    }
+    if (sb.nonStriker?.playerId) {
+      reconciled.currentNonStrikerId = sb.nonStriker.playerId;
+    }
+    if (sb.currentBowler?.playerId) {
+      reconciled.currentBowlerId = sb.currentBowler.playerId;
+    }
+
+    const battingList = inn.battingScores.map((b) => ({ ...b, isStriker: false }));
+    const upsert = (p: BackendScoreboardDto['striker'], isStriker: boolean) => {
+      if (!p?.playerId) return;
+      const existingIdx = battingList.findIndex((b) => b.playerId === p.playerId);
+      const patch = {
+        playerId: p.playerId,
+        playerName: p.playerName || (existingIdx >= 0 ? battingList[existingIdx].playerName : 'Batter'),
+        runs: p.runsScored ?? 0,
+        balls: p.ballsFaced ?? 0,
+        fours: p.fours ?? 0,
+        sixes: p.sixes ?? 0,
+        strikeRate: p.strikeRate ?? 0,
+        isOut: !!p.isOut,
+        isCurrentlyBatting: !p.isOut,
+        isStriker,
+        dismissal: p.dismissalType || (existingIdx >= 0 ? battingList[existingIdx].dismissal : undefined),
+      };
+      if (existingIdx >= 0) {
+        battingList[existingIdx] = { ...battingList[existingIdx], ...patch };
+      } else {
+        battingList.push({ ...patch, order: battingList.length + 1 });
+      }
+    };
+    upsert(sb.striker, true);
+    upsert(sb.nonStriker, false);
+    inn.battingScores = battingList;
+
+    if (sb.currentBowler?.playerId) {
+      const bo = sb.currentBowler;
+      const bIdx = inn.bowlingScores.findIndex((b) => b.playerId === bo.playerId);
+      const bPatch = {
+        playerId: bo.playerId,
+        playerName: bo.playerName || (bIdx >= 0 ? inn.bowlingScores[bIdx].playerName : 'Bowler'),
+        overs: bo.oversBowled ?? 0,
+        balls: bo.legalBallsBowled ?? this.oversToBalls(bo.oversBowled ?? 0),
+        maidens: bo.maidenOvers ?? 0,
+        runs: bo.runsConceded ?? 0,
+        wickets: bo.wicketsTaken ?? 0,
+        economy: bo.economyRate ?? 0,
+        wides: bo.wides ?? 0,
+        noBalls: bo.noBalls ?? 0,
+        dots: bIdx >= 0 ? inn.bowlingScores[bIdx].dots : 0,
+        isCurrentlyBowling: true,
+      };
+      inn.bowlingScores.forEach((b) => (b.isCurrentlyBowling = false));
+      if (bIdx >= 0) {
+        inn.bowlingScores[bIdx] = { ...inn.bowlingScores[bIdx], ...bPatch };
+      } else {
+        inn.bowlingScores.push(bPatch);
+      }
+    }
+
+    const allMatches = this.storage.matches();
+    const idx = allMatches.findIndex((m) => m.id === reconciled.id);
+    if (idx >= 0) {
+      allMatches[idx] = reconciled;
+      this.storage.saveMatches(allMatches);
+    }
+
+    return reconciled;
   }
 
   undoLastBall(matchId: string): Observable<Match> {

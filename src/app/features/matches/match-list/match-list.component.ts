@@ -84,8 +84,8 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
       <app-empty-state
         *ngIf="filteredMatches.length === 0"
         title="No Matches Found"
-        message="No matches found in this category. You can schedule a new match easily."
-        actionLabel="Schedule Match"
+        [message]="canManageMatches() ? 'No matches found in this category. You can schedule a new match easily.' : 'No matches found in this category right now. Check back soon for live scores!'"
+        [actionLabel]="canManageMatches() ? 'Schedule Match' : ''"
         (action)="onCreateMatch()"
       ></app-empty-state>
     </div>
@@ -103,6 +103,7 @@ export class MatchListComponent implements OnInit {
   private readonly platformId = inject(PLATFORM_ID);
 
   readonly isSuperAdmin = this.authService.isSuperAdmin;
+  readonly canManageMatches = this.authService.canManageMatches;
 
   searchQuery = '';
   selectedTournament = '';

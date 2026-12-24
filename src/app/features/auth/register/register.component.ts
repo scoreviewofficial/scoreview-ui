@@ -4,20 +4,21 @@ import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../shared/components/toast/toast-notification.component';
-import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, IconComponent],
+  imports: [CommonModule, RouterModule, FormsModule],
   template: `
     <div class="min-h-screen bg-slate-950 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 flex items-center justify-center p-4 py-8">
       <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-7 sm:p-9 space-y-6">
         <div class="text-center space-y-2">
-          <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-green-600 to-emerald-400 flex items-center justify-center text-white shadow-lg shadow-green-600/30 mx-auto">
-            <app-icon name="cricketBat" [size]="28"></app-icon>
-          </div>
+          <img
+            src="/images/scoreview-logo.png"
+            alt="ScoreView"
+            class="w-14 h-14 rounded-2xl object-cover shadow-lg shadow-green-600/30 mx-auto"
+          />
           <h2 class="text-2xl font-black text-slate-900 tracking-tight">
             Create Account
           </h2>

@@ -34,9 +34,11 @@ interface NavItem {
       <!-- Brand Header -->
       <div class="flex items-center justify-between h-16 px-4 bg-slate-950/60 border-b border-slate-800/80">
         <a routerLink="/matches" (click)="closeMobile.emit()" class="flex items-center gap-3 overflow-hidden group">
-          <div class="w-10 h-10 rounded-xl bg-green-600 bg-gradient-to-tr from-green-600 to-emerald-400 flex items-center justify-center text-white shadow-lg shadow-green-600/20 group-hover:scale-105 transition-transform shrink-0">
-            <app-icon name="cricketBat" [size]="22"></app-icon>
-          </div>
+          <img
+            src="/images/scoreview-logo.png"
+            alt="ScoreView"
+            class="w-10 h-10 rounded-xl object-cover shadow-lg shadow-green-600/20 group-hover:scale-105 transition-transform shrink-0"
+          />
           <div class="flex flex-col whitespace-nowrap" *ngIf="!collapsed">
             <span class="font-extrabold text-lg text-white tracking-tight flex items-center gap-1.5">
               Score<span class="text-green-500">View</span>

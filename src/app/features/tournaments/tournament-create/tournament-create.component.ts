@@ -36,271 +36,263 @@ import { CricketMastersService } from '../../../core/services/cricket-masters.se
       </div>
 
       <form (ngSubmit)="onSubmit()" class="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 space-y-6">
-        <!-- Basic Info Section -->
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="trophy" [size]="16" class="text-green-600"></app-icon> Basic Tournament Information
-          </h3>
+        <!-- Required Fields Only (Simple & Fast) -->
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tournament Name *</label>
+            <input
+              type="text"
+              [(ngModel)]="name"
+              name="name"
+              required
+              placeholder="e.g. Premier Super T20 Championship 2026"
+              class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium text-slate-900"
+            />
+          </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tournament Name *</label>
-              <input
-                type="text"
-                [(ngModel)]="name"
-                name="name"
-                required
-                placeholder="e.g. Premier Super T20 Championship 2026"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Format *</label>
-              <select
-                [(ngModel)]="format"
-                name="format"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="League">League</option>
-                <option value="Knockout">Knockout</option>
-                <option value="League + Knockout">League + Knockout</option>
-                <option value="Round Robin">Round Robin</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Status</label>
-              <select
-                [(ngModel)]="status"
-                name="status"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="Upcoming">Upcoming</option>
-                <option value="Registration Open">Registration Open</option>
-                <option value="Ongoing">Ongoing</option>
-                <option value="Completed">Completed</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Start Date *</label>
-              <input
-                type="date"
-                [(ngModel)]="startDate"
-                name="startDate"
-                required
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">End Date *</label>
-              <input
-                type="date"
-                [(ngModel)]="endDate"
-                name="endDate"
-                required
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Organizer Name *</label>
-              <input
-                type="text"
-                [(ngModel)]="organizerName"
-                name="organizerName"
-                required
-                placeholder="e.g. State Cricket Association"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Organizer Contact</label>
-              <input
-                type="text"
-                [(ngModel)]="organizerContact"
-                name="organizerContact"
-                placeholder="+91 22 2289 0000"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Banner Image URL</label>
-              <input
-                type="url"
-                [(ngModel)]="bannerUrl"
-                name="bannerUrl"
-                placeholder="https://... cover image"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- Venue & Ground Details -->
-        <div>
-          <h3
-            class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="mapPin" [size]="16" class="text-green-600"></app-icon>
-            Venue & Host City
-          </h3>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-            <!-- Ground Master Dropdown -->
-            <div>
-              <label
-                class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Venue / Grounds *
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Ground / Venue *
               </label>
-
               <select
                 [(ngModel)]="groundId"
+                (ngModelChange)="onGroundChange($event)"
                 name="groundId"
                 required
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer">
-
+                class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium text-slate-900 cursor-pointer"
+              >
                 <option value="">Select Ground</option>
-
-                <option
-                  *ngFor="let ground of availableGrounds"
-                  [value]="ground.id">
+                <option *ngFor="let ground of availableGrounds" [value]="ground.id">
                   {{ ground.name }}
                 </option>
-
               </select>
             </div>
 
-            <!-- City -->
             <div>
-              <label
-                class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                 City *
               </label>
-
               <input
                 type="text"
                 [(ngModel)]="city"
                 name="city"
                 required
                 placeholder="e.g. Chennai"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium" />
-            </div>
-
-            <!-- Entry Fee -->
-            <div>
-              <label
-                class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Entry Fee (₹)
-              </label>
-
-              <input
-                type="number"
-                [(ngModel)]="entryFee"
-                name="entryFee"
-                min="0"
-                placeholder="0"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium" />
+                class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium text-slate-900"
+              />
             </div>
           </div>
         </div>
 
-        <!-- Match Rules Configuration -->
+        <!-- Optional Details Toggle -->
         <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="settings" [size]="16" class="text-green-600"></app-icon> Match Configuration & Rules
-          </h3>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Overs / Innings</label>
-              <input
-                type="number"
-                [(ngModel)]="oversPerInnings"
-                (ngModelChange)="onOversChange($event)"
-                name="oversPerInnings"
-                min="1"
-                max="50"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Max Overs / Bowler</label>
-              <input
-                type="number"
-                [(ngModel)]="maxOversPerBowler"
-                name="maxOversPerBowler"
-                min="1"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
-              />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Ball Type</label>
-              <select
-                [(ngModel)]="ballType"
-                name="ballType"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="Leather">Leather</option>
-                <option value="Tennis">Tennis</option>
-                <option value="Synthetic">Synthetic</option>
-                <option value="Tape Ball">Tape Ball</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Pitch Type</label>
-              <select
-                [(ngModel)]="pitchType"
-                name="pitchType"
-                class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
-              >
-                <option value="Turf">Turf</option>
-                <option value="Matting">Matting</option>
-                <option value="Astro Turf">Astro Turf</option>
-                <option value="Cement">Cement</option>
-                <option value="Clay">Clay</option>
-              </select>
-            </div>
-          </div>
+          <button
+            type="button"
+            (click)="showMoreDetails.set(!showMoreDetails())"
+            class="inline-flex items-center gap-2 text-xs font-extrabold text-green-700 hover:text-green-800 bg-green-50 hover:bg-green-100 border border-green-200 px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+          >
+            <span>{{ showMoreDetails() ? '− Hide optional details' : '+ More details (optional)' }}</span>
+          </button>
         </div>
 
-        <!-- Participating Teams Selection -->
-        <div>
-          <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-2 pb-2 border-b border-slate-100 flex items-center gap-2">
-            <app-icon name="shield" [size]="16" class="text-green-600"></app-icon> Select Participating Teams
-          </h3>
-          <p class="text-xs text-slate-500 mb-3">Choose the teams that will participate and compete in the points table.</p>
+        <!-- Collapsible Optional Sections -->
+        <div *ngIf="showMoreDetails()" class="space-y-6 pt-2 border-t border-slate-100">
+          <!-- Dates, Format & Organizer -->
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <app-icon name="trophy" [size]="16" class="text-green-600"></app-icon> Schedule & Organizer
+            </h3>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto">
-            <label
-              *ngFor="let t of availableTeams"
-              class="p-3 rounded-2xl border flex items-center justify-between cursor-pointer transition-colors"
-              [ngClass]="{
-                'bg-green-50/60 border-green-500/60 text-green-900': isTeamSelected(t.id),
-                'border-slate-200 hover:bg-slate-50 text-slate-700': !isTeamSelected(t.id)
-              }"
-            >
-              <div class="flex items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  [checked]="isTeamSelected(t.id)"
-                  (change)="toggleTeam(t.id)"
-                  class="w-4 h-4 text-green-600 rounded"
-                />
-                <div>
-                  <p class="font-extrabold text-xs">{{ t.name }}</p>
-                  <span class="text-[10px] text-slate-400">{{ t.shortName }} &bull; {{ t.city }}</span>
-                </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Format</label>
+                <select
+                  [(ngModel)]="format"
+                  name="format"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="League">League</option>
+                  <option value="Knockout">Knockout</option>
+                  <option value="League + Knockout">League + Knockout</option>
+                  <option value="Round Robin">Round Robin</option>
+                </select>
               </div>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{{ t.category }}</span>
-            </label>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Status</label>
+                <select
+                  [(ngModel)]="status"
+                  name="status"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="Upcoming">Upcoming</option>
+                  <option value="Registration Open">Registration Open</option>
+                  <option value="Ongoing">Ongoing</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Start Date</label>
+                <input
+                  type="date"
+                  [(ngModel)]="startDate"
+                  name="startDate"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">End Date</label>
+                <input
+                  type="date"
+                  [(ngModel)]="endDate"
+                  name="endDate"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Organizer Name</label>
+                <input
+                  type="text"
+                  [(ngModel)]="organizerName"
+                  name="organizerName"
+                  placeholder="e.g. State Cricket Association"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Organizer Contact</label>
+                <input
+                  type="text"
+                  [(ngModel)]="organizerContact"
+                  name="organizerContact"
+                  placeholder="+91 22 2289 0000"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Entry Fee (₹)</label>
+                <input
+                  type="number"
+                  [(ngModel)]="entryFee"
+                  name="entryFee"
+                  min="0"
+                  placeholder="0"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Banner Image URL</label>
+                <input
+                  type="url"
+                  [(ngModel)]="bannerUrl"
+                  name="bannerUrl"
+                  placeholder="https://... cover image"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Match Rules Configuration -->
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <app-icon name="settings" [size]="16" class="text-green-600"></app-icon> Match Configuration & Rules
+            </h3>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Overs / Innings</label>
+                <input
+                  type="number"
+                  [(ngModel)]="oversPerInnings"
+                  (ngModelChange)="onOversChange($event)"
+                  name="oversPerInnings"
+                  min="1"
+                  max="50"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Max Overs / Bowler</label>
+                <input
+                  type="number"
+                  [(ngModel)]="maxOversPerBowler"
+                  name="maxOversPerBowler"
+                  min="1"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-bold"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Ball Type</label>
+                <select
+                  [(ngModel)]="ballType"
+                  name="ballType"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="Leather">Leather</option>
+                  <option value="Tennis">Tennis</option>
+                  <option value="Synthetic">Synthetic</option>
+                  <option value="Tape Ball">Tape Ball</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Pitch Type</label>
+                <select
+                  [(ngModel)]="pitchType"
+                  name="pitchType"
+                  class="w-full px-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 font-medium cursor-pointer"
+                >
+                  <option value="Turf">Turf</option>
+                  <option value="Matting">Matting</option>
+                  <option value="Astro Turf">Astro Turf</option>
+                  <option value="Cement">Cement</option>
+                  <option value="Clay">Clay</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Participating Teams Selection -->
+          <div>
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-2 pb-2 border-b border-slate-100 flex items-center gap-2">
+              <app-icon name="shield" [size]="16" class="text-green-600"></app-icon> Select Participating Teams
+            </h3>
+            <p class="text-xs text-slate-500 mb-3">Choose the teams that will participate and compete in the points table.</p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto">
+              <label
+                *ngFor="let t of availableTeams"
+                class="p-3 rounded-2xl border flex items-center justify-between cursor-pointer transition-colors"
+                [ngClass]="{
+                  'bg-green-50/60 border-green-500/60 text-green-900': isTeamSelected(t.id),
+                  'border-slate-200 hover:bg-slate-50 text-slate-700': !isTeamSelected(t.id)
+                }"
+              >
+                <div class="flex items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    [checked]="isTeamSelected(t.id)"
+                    (change)="toggleTeam(t.id)"
+                    class="w-4 h-4 text-green-600 rounded"
+                  />
+                  <div>
+                    <p class="font-extrabold text-xs">{{ t.name }}</p>
+                    <span class="text-[10px] text-slate-400">{{ t.shortName }} &bull; {{ t.city }}</span>
+                  </div>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{{ t.category }}</span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -335,6 +327,7 @@ export class TournamentCreateComponent implements OnInit {
 
   readonly isEditMode = signal(false);
   readonly loading = signal(false);
+  readonly showMoreDetails = signal(false);
 
   tourId: string | null = null;
 
@@ -463,6 +456,16 @@ export class TournamentCreateComponent implements OnInit {
     this.maxOversPerBowler = Math.ceil(overs / 5);
   }
 
+  onGroundChange(groundId: string): void {
+    const selected = this.availableGrounds.find((g) => g.id === groundId);
+    if (selected) {
+      this.venue = selected.name;
+      if (!this.city.trim() && selected.city) {
+        this.city = selected.city;
+      }
+    }
+  }
+
   isTeamSelected(teamId: string): boolean {
     return this.participatingTeamIds.includes(teamId);
   }
@@ -496,7 +499,7 @@ export class TournamentCreateComponent implements OnInit {
       startDate: this.startDate,
       endDate: this.endDate,
 
-      organizerName: this.organizerName,
+      organizerName: this.organizerName.trim() || 'Organizer',
       organizerContact: this.organizerContact,
 
       bannerUrl: this.bannerUrl,

@@ -16,9 +16,11 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
       <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-7 sm:p-10 space-y-7">
         <!-- Brand Header -->
         <div class="text-center space-y-2.5">
-          <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-green-600 to-emerald-400 flex items-center justify-center text-white shadow-xl shadow-green-600/30 mx-auto">
-            <app-icon name="cricketBat" [size]="30"></app-icon>
-          </div>
+          <img
+            src="/images/scoreview-logo.png"
+            alt="ScoreView"
+            class="w-16 h-16 rounded-2xl object-cover shadow-xl shadow-green-600/30 mx-auto"
+          />
           <h1 class="text-3xl font-black text-slate-900 tracking-tight">
             Score<span class="text-green-600">View</span>
           </h1>
