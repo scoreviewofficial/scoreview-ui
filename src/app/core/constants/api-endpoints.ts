@@ -4,7 +4,7 @@
  * Tenant is always defaulted to 'root' and never exposed on the login screen.
  */
 
-export const API_BASE_URL = 'http://localhost:5000';
+export const API_BASE_URL = 'https://scoreview-be.onrender.com';
 export const DEFAULT_TENANT = 'root';
 
 export const API_ENDPOINTS = {
