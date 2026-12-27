@@ -86,13 +86,14 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mobile Number</label>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mobile Number (for WhatsApp updates) *</label>
             <input
               type="tel"
               [(ngModel)]="mobile"
               name="mobile"
-              placeholder="+91 98765 43210"
-              class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-600 font-medium"
+              required
+              placeholder="e.g. 9876543210"
+              class="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500/20 focus:border-green-600 font-medium text-slate-900"
             />
           </div>
 
@@ -123,7 +124,7 @@ import { extractApiErrorMessage } from '../../../core/utils/api-error.util';
 
           <button
             type="submit"
-            [disabled]="loading() || !firstName || !lastName || !email || !userName || !password || password !== confirmPassword"
+            [disabled]="loading() || !firstName || !lastName || !mobile.trim() || !email || !userName || !password || password !== confirmPassword"
             class="w-full py-3.5 px-4 rounded-xl bg-green-600 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-green-600/30 transition-all active:scale-[0.98] disabled:opacity-50 mt-2"
           >
             {{ loading() ? 'Creating Account...' : 'Create Account' }}

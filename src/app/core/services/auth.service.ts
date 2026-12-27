@@ -198,6 +198,43 @@ export class AuthService {
   }
 
   /**
+   * Request a 6-digit WhatsApp OTP for passwordless mobile login
+   * Endpoint: POST /api/tokens/send-otp
+   */
+  sendOtp(phoneNumber: string, fullName?: string): Observable<{ message?: string; devOtp?: string; isNewUser?: boolean }> {
+    return this.http.post<{ message?: string; devOtp?: string; isNewUser?: boolean }>(
+      API_ENDPOINTS.AUTH.SEND_OTP,
+      {
+        phoneNumber: phoneNumber.replace(/\D/g, '').slice(-10),
+        fullName: fullName?.trim() || undefined,
+      }
+    );
+  }
+
+  /**
+   * Verify a 6-digit WhatsApp OTP and sign in (auto-registers new viewer users)
+   * Endpoint: POST /api/tokens/verify-otp
+   */
+  verifyOtp(phoneNumber: string, otp: string, fullName?: string): Observable<User> {
+    const normalizedPhone = phoneNumber.replace(/\D/g, '').slice(-10);
+    return this.http
+      .post<{ token: string; refreshToken: string; refreshTokenExpiryTime: string }>(
+        API_ENDPOINTS.AUTH.VERIFY_OTP,
+        {
+          phoneNumber: normalizedPhone,
+          otp: otp.trim(),
+          fullName: fullName?.trim() || undefined,
+        }
+      )
+      .pipe(
+        tap((tokenRes) => {
+          this.tokenService.saveTokens(tokenRes, DEFAULT_TENANT);
+        }),
+        switchMap((tokenRes) => this.loadUserSession(tokenRes.token, `${normalizedPhone}@scoreview.local`))
+      );
+  }
+
+  /**
    * Refresh personal profile, permissions, and roles for an active session
    */
   refreshSession(): Observable<User | null> {

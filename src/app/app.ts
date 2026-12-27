@@ -5,6 +5,7 @@ import { AppSidebarComponent } from './shared/components/sidebar/app-sidebar.com
 import { AppHeaderComponent } from './shared/components/header/app-header.component';
 import { MobileBottomNavigationComponent } from './shared/components/mobile-nav/mobile-bottom-nav.component';
 import { ToastNotificationComponent } from './shared/components/toast/toast-notification.component';
+import { OfflineOverlayComponent } from './shared/components/offline-overlay/offline-overlay.component';
 import { filter } from 'rxjs/operators';
 
 @Component({
@@ -16,7 +17,8 @@ import { filter } from 'rxjs/operators';
     AppSidebarComponent,
     AppHeaderComponent,
     MobileBottomNavigationComponent,
-    ToastNotificationComponent
+    ToastNotificationComponent,
+    OfflineOverlayComponent
   ],
   templateUrl: './app.html',
   styleUrl: './app.css'

@@ -2,9 +2,10 @@ import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
 import { inject, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
-import { BehaviorSubject, catchError, filter, finalize, switchMap, take, throwError } from 'rxjs';
+import { BehaviorSubject, catchError, filter, finalize, switchMap, take, tap, throwError } from 'rxjs';
 import { TokenService } from '../services/token.service';
 import { StorageService } from '../services/storage.service';
+import { NetworkStatusService } from '../services/network-status.service';
 import { API_ENDPOINTS, DEFAULT_TENANT } from '../constants/api-endpoints';
 
 let isRefreshing = false;
@@ -13,6 +14,7 @@ const refreshTokenSubject = new BehaviorSubject<string | null>(null);
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const tokenService = inject(TokenService);
   const storage = inject(StorageService);
+  const networkStatus = inject(NetworkStatusService);
   const router = inject(Router);
   const platformId = inject(PLATFORM_ID);
   const isBrowser = isPlatformBrowser(platformId);
@@ -54,7 +56,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const clonedReq = req.clone({ headers });
 
   return next(clonedReq).pipe(
+    tap(() => {
+      if (isBrowser && networkStatus.networkError()) {
+        networkStatus.setNetworkError(false);
+      }
+    }),
     catchError((error: unknown) => {
+      if (isBrowser && error instanceof HttpErrorResponse && error.status === 0) {
+        networkStatus.setNetworkError(true);
+      }
       if (error instanceof HttpErrorResponse && error.status === 401 && !isAuthEndpoint) {
         // Never clear session or redirect during SSR/prerender
         if (!isBrowser) {
